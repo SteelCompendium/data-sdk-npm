@@ -64,6 +64,10 @@
       "type": "string",
       "description": "Flavor text of the feature"
     },
+    "ability": {
+      "$ref": "feature.schema.json-3.0.0#",
+      "description": "An ability the feature grants, as a full Feature object (e.g. a trait or class feature that gives its owner an ability)."
+    },
     "metadata": {
       "type": "object",
       "description": "Metadata for the feature, to be converted to frontmatter in markdown. This field contains key-value pairs that will be rendered as YAML frontmatter.",
