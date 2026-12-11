@@ -21,6 +21,7 @@ The root object represents a complete feature with the following properties:
 | `trigger`      | string   | No       | Trigger condition for triggered actions                                     |
 | `effects`      | Effect[] | Yes      | List of effects (flexible formats)                                          |
 | `flavor`       | string   | No       | Flavor text of the feature                                                  |
+| `ability`      | Feature  | No       | An ability the feature grants, as a full Feature object                     |
 | `metadata`     | object   | No       | Key-value pairs for additional data, often used for frontmatter in markdown |
 
 ### Effects
