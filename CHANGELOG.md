@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 3.1.1
+
+Additive schema fix; no code changes (#16, contributed by LegendaryGatz).
+
+- `feature.schema.json` declares the optional embedded `ability`. A trait or class feature
+  that grants an ability carries it as a full Feature object under `ability`, the same way a
+  kit carries its `signature_ability`. The schema did not declare the property, so 67
+  published feature records failed with an unevaluated property; they now validate. The
+  matching change to steel-etl's schema copy is steel-etl#21.
+- Known gap: the `Feature` model and `FeatureDTO` do not carry `ability` yet, so
+  `Feature.fromDTO(...).toDTO()` drops it.
+
 ## 3.1.0
 
 Additive, backward-compatible statblock widening so beastheart companions can be
