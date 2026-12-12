@@ -232,6 +232,48 @@ describe("Enriched Schema Validation", () => {
         });
     });
 
+    describe("Feature schema", () => {
+        test("should validate a feature that embeds the ability it grants", async () => {
+            const feature = {
+                name: "Judgment",
+                type: "feature",
+                feature_type: "feature",
+                effects: [{ effect: "You gain the Judgment ability." }],
+                ability: {
+                    name: "Judgment",
+                    type: "feature",
+                    feature_type: "ability",
+                    usage: "Main action",
+                    keywords: ["Magic", "Ranged"],
+                    distance: "Ranged 10",
+                    target: "One enemy",
+                    effects: [{ name: "Effect", effect: "The target is judged by you." }],
+                },
+            };
+            const result = await validator.validateJSON(feature, "feature.schema.json");
+            if (!result.valid) {
+                const formattedErrors = validator.formatErrors(result.errors || []);
+                throw new Error(`Validation failed for feature sample:\n${formattedErrors}`);
+            }
+            expect(result.valid).toBe(true);
+        });
+
+        test("should check the embedded ability against the feature schema", async () => {
+            const feature = {
+                type: "feature",
+                feature_type: "feature",
+                effects: [{ effect: "You gain an ability." }],
+                ability: { name: "Missing its type and effects" },
+            };
+            const result = await validator.validateJSON(feature, "feature.schema.json");
+            expect(result.valid).toBe(false);
+            // Rejected for what the embedded object lacks, not because `ability` is unknown.
+            expect(result.errors).toEqual(expect.arrayContaining([
+                expect.objectContaining({ instancePath: "/ability", keyword: "required" }),
+            ]));
+        });
+    });
+
     describe("Featureblock schema", () => {
         test("should validate malice featureblock with rich feature (power roll + sections + enhancement)", async () => {
             const featureblockSample = {
