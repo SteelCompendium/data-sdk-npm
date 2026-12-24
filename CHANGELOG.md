@@ -19,6 +19,22 @@
   empty). Before, both were lost on a JSON or YAML round trip even though
   `statblock.schema.json` declared them; both now survive. The sc-md statblock reader and
   writer still do not carry them.
+- The sc-md readers no longer read an ability's cost as its ability type. A trailing `(…)` in
+  a title is an ability type only when it is Signature, Signature Ability, Heroic, Heroic
+  Ability, Triggered or Free-strike (any case); anything else is a cost. In
+  `Name (9 Wrath) (Triggered)` both are now read, where `(9 Wrath)` used to stay in the name.
+  Villain actions now read as `cost`, as in the published data, and so do `Encounter` and
+  `With All of Us`. Before, all of these came back as `ability_type`, so code that looks there
+  after an sc-md read needs to look in `cost`.
+- An empty cell in an ability's table now stays in its column and leaves its field unset.
+  Before, the cells after it shifted: an ability with no keywords came back with its usage as a
+  keyword and no `usage`, and a row with both cells empty threw.
+- Text that follows a power roll, its tiers or a nested feature now starts a new effect. Before,
+  it was stored as the `effect` of the roll or feature above it.
+- A power roll that contains a link keeps the colons inside it. Before, `scc.v1:mcdm…` came
+  back as `scc.v1mcdm…`, which broke the link.
+- The sc-md feature, statblock and featureblock readers accept CRLF line endings. Before, a
+  statblock with CRLF endings and a title line lost its whole table.
 
 ## 3.1.1
 

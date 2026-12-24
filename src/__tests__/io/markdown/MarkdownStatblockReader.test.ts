@@ -54,6 +54,20 @@ describe("MarkdownStatblockReader", () => {
         });
     });
 
+    describe("CRLF input", () => {
+        const body = statblockWith("HORDE, HARRIER") + "\n> **Kick**\n>\n> A kick.\n";
+
+        it.each([
+            ["without", body],
+            ["with", `---\nitem_name: Test Creature\n---\n\n${body}`],
+        ])("reads the same as LF input %s frontmatter", (_, lf) => {
+            const dto = reader.read(lf.replace(/\n/g, "\r\n")).toDTO();
+            expect(dto).toStrictEqual(reader.read(lf).toDTO());
+            expect(dto.name).toBe("TEST CREATURE");
+            expect(dto.ev).toBe("3");
+        });
+    });
+
     describe("free strike", () => {
         const withFreeStrike = (cell: string) =>
             statblockWith("HORDE, HARRIER").replace("**1**<br>Free Strike", `**${cell}**<br>Free Strike`);

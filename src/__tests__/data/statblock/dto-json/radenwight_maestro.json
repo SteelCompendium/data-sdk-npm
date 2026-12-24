@@ -110,7 +110,7 @@
       "feature_type": "ability",
       "name": "Overture",
       "icon": "☠️",
-      "ability_type": "Villain Action 1",
+      "cost": "Villain Action 1",
       "keywords": [
         "Area"
       ],
@@ -129,7 +129,7 @@
       "feature_type": "ability",
       "name": "Solo Act",
       "icon": "☠️",
-      "ability_type": "Villain Action 2",
+      "cost": "Villain Action 2",
       "keywords": [
         "Ranged"
       ],
@@ -148,7 +148,7 @@
       "feature_type": "ability",
       "name": "Rondo of Rat",
       "icon": "☠️",
-      "ability_type": "Villain Action 3",
+      "cost": "Villain Action 3",
       "keywords": [
         "Area"
       ],

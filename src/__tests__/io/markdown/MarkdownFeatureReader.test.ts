@@ -2,6 +2,8 @@ import { describe, it, expect } from "@jest/globals";
 import fs from "fs";
 import path from "path";
 import { MarkdownFeatureReader } from "../../../io/markdown/MarkdownFeatureReader";
+import { MarkdownFeatureWriter } from "../../../io/markdown/MarkdownFeatureWriter";
+import { Effect, Feature, FeatureType } from "../../../model";
 
 describe("MarkdownFeatureReader", () => {
     const reader = new MarkdownFeatureReader();
@@ -26,3 +28,116 @@ describe("MarkdownFeatureReader", () => {
         });
     });
 }); 
+
+describe("MarkdownFeatureReader title line", () => {
+    const reader = new MarkdownFeatureReader();
+    const read = (title: string) => reader.read(`**${title}**`).toDTO();
+
+    it.each([
+        "3 Wrath", "Villain Action 1", "Encounter", "With All of Us",
+    ])("reads '(%s)' as a cost", cost => {
+        const dto = read(`Shoot! (${cost})`);
+        expect(dto.name).toBe("Shoot!");
+        expect(dto.cost).toBe(cost);
+        expect(dto.ability_type).toBeUndefined();
+    });
+
+    it.each([
+        "Signature", "Signature Ability", "Heroic", "Heroic Ability", "Triggered", "Free-strike", "free-STRIKE",
+    ])("reads '(%s)' as an ability type", abilityType => {
+        const dto = read(`Shoot! (${abilityType})`);
+        expect(dto.name).toBe("Shoot!");
+        expect(dto.ability_type).toBe(abilityType);
+        expect(dto.cost).toBeUndefined();
+    });
+
+    it("reads the group before an ability type as the cost", () => {
+        const dto = read("Judgment (9 Wrath) (Triggered)");
+        expect(dto.name).toBe("Judgment");
+        expect(dto.cost).toBe("9 Wrath");
+        expect(dto.ability_type).toBe("Triggered");
+    });
+});
+
+describe("MarkdownFeatureReader ability table", () => {
+    const reader = new MarkdownFeatureReader();
+    const writer = new MarkdownFeatureWriter();
+    const columns = {keywords: ["Melee", "Weapon"], usage: "Maneuver", distance: "Melee 1", target: "One creature"};
+
+    it.each([
+        ["keywords"], ["usage"], ["distance"], ["target"],
+        ["keywords", "usage"], ["distance", "target"], ["keywords", "distance"], ["usage", "target"],
+        ["keywords", "usage", "distance"], ["keywords", "usage", "target"],
+        ["keywords", "distance", "target"], ["usage", "distance", "target"],
+    ].map(empty => [empty.join(", "), empty]))("leaves empty cells unset and keeps the others in place (empty: %s)", (_, empty) => {
+        const fields: Record<string, any> = {...columns};
+        (empty as string[]).forEach(key => delete fields[key]);
+        const feature = new Feature({
+            feature_type: FeatureType.Ability, name: "Shove", ...fields,
+            effects: [new Effect({effect: "The target is pushed."})],
+        });
+
+        const back = reader.read(writer.write(feature)).toDTO();
+
+        expect(back).toStrictEqual(feature.toDTO());
+    });
+});
+
+describe("MarkdownFeatureReader effect boundaries", () => {
+    const reader = new MarkdownFeatureReader();
+    const effectsOf = (...blocks: string[]) => reader.read(["**Throw Fit**", ...blocks].join("\n\n")).toDTO().effects;
+
+    it("starts a new effect for text after a roll", () => {
+        expect(effectsOf("**Power Roll + 2:**", "The ground shakes.")).toEqual([
+            {roll: "Power Roll + 2"},
+            {effect: "The ground shakes."},
+        ]);
+    });
+
+    it("starts a new effect for text after tiers", () => {
+        expect(effectsOf("**Power Roll + 2:**", "- **≤11:** 2 damage\n- **17+:** 6 damage", "The ground shakes.")).toEqual([
+            {roll: "Power Roll + 2", tier1: "2 damage", tier3: "6 damage"},
+            {effect: "The ground shakes."},
+        ]);
+    });
+
+    it("starts a new effect for text after a nested feature", () => {
+        const effects = effectsOf("> **Kick**\n> \n> A kick.", "The ground shakes.");
+
+        expect(effects).toHaveLength(2);
+        expect(effects![0].features[0].name).toBe("Kick");
+        expect(effects![0].effect).toBeUndefined();
+        expect(effects![1]).toEqual({effect: "The ground shakes."});
+    });
+});
+
+describe("MarkdownFeatureReader CRLF input", () => {
+    const reader = new MarkdownFeatureReader();
+    const body = [
+        "**Shoot! (Villain Action 1)**", "",
+        "*A volley.*", "",
+        "| **Ranged** | **Maneuver** |", "| --- | ---:|", "| **📏 Ranged 5** | **🎯 One creature** |", "",
+        "**Trigger:** A creature moves.", "",
+        "**Effect:** First line.", "Second line.", "",
+        "**Power Roll + 2:**", "",
+        "- **≤11:** 2 damage", "",
+        "> **Kick**", "> ", "> A kick.",
+    ].join("\n");
+
+    it.each([
+        ["without", body],
+        ["with", `---\nitem_name: Shoot!\n---\n\n${body}`],
+    ])("reads the same as LF input %s frontmatter", (_, lf) => {
+        expect(reader.read(lf.replace(/\n/g, "\r\n")).toDTO()).toStrictEqual(reader.read(lf).toDTO());
+    });
+});
+
+describe("MarkdownFeatureReader roll line", () => {
+    it("keeps the colon in a link inside the roll", () => {
+        const roll = "Power Roll + [Might](scc.v1:mcdm.heroes.v1/rule.character/might)";
+
+        const dto = new MarkdownFeatureReader().read(`**Shove**\n\n**${roll}:**`).toDTO();
+
+        expect(dto.effects).toEqual([{roll}]);
+    });
+});

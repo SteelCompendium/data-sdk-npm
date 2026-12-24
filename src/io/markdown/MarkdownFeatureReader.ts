@@ -2,12 +2,28 @@ import {Effect, Feature, FeatureType} from "../../model";
 import {IDataReader} from "../IDataReader";
 import * as yaml from 'js-yaml';
 
+// The closed set of ability types; a title's trailing `(…)` holding anything else is a cost.
+const ABILITY_TYPES = new Set([
+    'signature', 'signature ability', 'heroic', 'heroic ability', 'triggered', 'free-strike',
+]);
+
+/**
+ * Reads the sc-md format that MarkdownFeatureWriter produces.
+ *
+ * Title: a trailing `(…)` is the ability type when it is Signature, Signature Ability, Heroic,
+ * Heroic Ability, Triggered or Free-strike (any case), and otherwise the cost. In
+ * `Name (cost) (type)` both are read.
+ *
+ * The format cannot represent some things: text followed by a roll reads as two effects,
+ * consecutive unnamed effects read as one, and an icon the writer supplied by default is read
+ * back as set.
+ */
 export class MarkdownFeatureReader implements IDataReader<Feature> {
     public constructor() {
     }
 
     read(content: string): Feature {
-        let lines = content.split('\n');
+        let lines = content.replace(/\r\n/g, '\n').split('\n');
         const partial: Partial<Feature> = {};
 
         // Find the end of the frontmatter
@@ -65,18 +81,26 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         // Table
         partial.feature_type = FeatureType.Trait;
         if (i < lines.length && lines[i].includes('|')) {
-            const headerCells = lines[i++].split('|').map(c => c.replace(/\*/g, '').trim()).filter(Boolean);
-            partial.keywords = headerCells[0].split(', ').map(k => k.trim());
-            partial.usage = headerCells[1];
+            const [keywords, usage] = this.splitTableRow(lines[i++]);
             i++; // Skip separator
-            const dataCells = lines[i++].split('|').map(c => c.replace(/\*/g, '').trim()).filter(Boolean);
-            partial.distance = dataCells[0].replace('📏', '').trim();
-            partial.target = dataCells[1].replace('🎯', '').trim();
+            const [distanceCell, targetCell] = this.splitTableRow(lines[i++]);
+            const distance = distanceCell?.replace('📏', '').trim();
+            const target = targetCell?.replace('🎯', '').trim();
+            // An empty cell leaves its field unset
+            if (keywords) partial.keywords = keywords.split(', ').map(k => k.trim());
+            if (usage) partial.usage = usage;
+            if (distance) partial.distance = distance;
+            if (target) partial.target = target;
             partial.feature_type = FeatureType.Ability;
         }
 
         this.parseEffects(i, lines, [], partial);
         return new Feature(partial);
+    }
+
+    // Strips only the outer pipes before splitting, so that empty cells keep their column
+    private splitTableRow(line: string): string[] {
+        return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.replace(/\*/g, '').trim());
     }
 
     private parseEffects(lineIdx: number, lines: string[], effects: Effect[], feature: Partial<Feature>) {
@@ -96,9 +120,10 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
             if (Object.keys(partial).length !== 0) {
                 // Start a new effect if:
                 // - the line starts with a new effect component (is bold: power roll, effect name, etc) OR
-                // - the partial has an effect AND the line isnt a known continuation (tier, nested feature, empty line between nested features, etc)
+                // - the line isnt a known continuation (tier, nested feature, empty line between nested features, etc),
+                //   i.e. it is text following an effect, roll, tiers or nested features
                 if (lines[lineIdx].startsWith('**') ||
-                    (!lines[lineIdx].startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '' && partial.effect)) {
+                    (!lines[lineIdx].startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '')) {
                     effects.push(new Effect(partial));
                     partial = {};
                 }
@@ -125,7 +150,8 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         // Roll
         if (line.startsWith('**') && line.endsWith(':**')) {
             if (line.includes("Power Roll") || line.includes("2d10")) {
-                currentEffect.roll = line.replace(/\*\*|:/g, '').trim()
+                // Drop the `**` and the closing colon only: a link inside the roll has its own
+                currentEffect.roll = line.slice(2, -3).replace(/\*\*/g, '').trim()
                 lineIdx++;
                 return lineIdx;
             }
@@ -246,18 +272,21 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         const boldMatch = s.match(/^\*\*(.+?)\*\*$/);
         if (boldMatch) s = boldMatch[1];
 
-        // 4) Split into name + optional trailing (cost)
-        //    Captures the final parenthesized chunk as cost if present.
-        const m = s.match(/^(.*?)(?:\s*\(([^()]+)\))?$/);
-        const name = (m?.[1] ?? s).trim();
-        const label = m?.[2]?.trim();
+        // 4) Split into name + optional trailing (cost) and (ability type), in that order
+        const trailingGroup = /^(.*?)\s*\(([^()]+)\)$/;
+        let name = s.trim();
+        let cost: string | undefined;
+        let ability_type: string | undefined;
 
-        let cost = undefined;
-        let ability_type = undefined;
-        if (label && label.match(/^\d/)) {
-            cost = label;
-        } else {
-            ability_type = label;
+        let group = name.match(trailingGroup);
+        if (group && ABILITY_TYPES.has(group[2].trim().toLowerCase())) {
+            name = group[1].trim();
+            ability_type = group[2].trim();
+            group = name.match(trailingGroup);
+        }
+        if (group) {
+            name = group[1].trim();
+            cost = group[2].trim();
         }
 
         return {

@@ -182,7 +182,7 @@
       "feature_type": "ability",
       "name": "First Warning Quake",
       "icon": "☠️",
-      "ability_type": "Villain Action 1",
+      "cost": "Villain Action 1",
       "keywords": [
         "Area"
       ],
@@ -208,7 +208,7 @@
       "feature_type": "ability",
       "name": "Final Warning Fissure",
       "icon": "☠️",
-      "ability_type": "Villain Action 2",
+      "cost": "Villain Action 2",
       "keywords": [
         "Area"
       ],
@@ -234,7 +234,7 @@
       "feature_type": "trait",
       "name": "No Escape",
       "icon": "☠️",
-      "ability_type": "Villain Action 3",
+      "cost": "Villain Action 3",
       "effects": [
         {
           "name": "Effect",

@@ -205,7 +205,7 @@
       "feature_type": "ability",
       "name": "Howl",
       "icon": "☠️",
-      "ability_type": "Villain Action 1",
+      "cost": "Villain Action 1",
       "keywords": [
         "Area"
       ],
@@ -231,7 +231,7 @@
       "feature_type": "ability",
       "name": "Full Wolf",
       "icon": "☠️",
-      "ability_type": "Villain Action 2",
+      "cost": "Villain Action 2",
       "keywords": [
         "—"
       ],
@@ -250,7 +250,7 @@
       "feature_type": "ability",
       "name": "Rampage",
       "icon": "☠️",
-      "ability_type": "Villain Action 3",
+      "cost": "Villain Action 3",
       "keywords": [
         "Area",
         "Melee",

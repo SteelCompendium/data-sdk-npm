@@ -23,7 +23,7 @@ export class MarkdownStatblockReader implements IDataReader<Statblock> {
         };
 
         // Find the end of the frontmatter
-        let lines = content.split('\n');
+        let lines = content.replace(/\r\n/g, '\n').split('\n');
         let frontmatterEndIndex = -1;
         if (lines[0].trim() === '---') {
             frontmatterEndIndex = lines.slice(1).findIndex(line => line.trim() === '---');

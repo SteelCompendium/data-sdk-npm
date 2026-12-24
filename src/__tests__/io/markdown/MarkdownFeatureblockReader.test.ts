@@ -12,6 +12,23 @@ describe("MarkdownFeatureblockReader", () => {
     const jsonFiles = fs.readdirSync(outputsDir).filter(file => file.endsWith(".json"));
     const testFiles = mdFiles.filter(file => jsonFiles.includes(file.replace('.md', '.json')));
 
+    it.each([
+        ["without", ""],
+        ["with", "---\nitem_name: Beehive\n---\n\n"],
+    ])("reads CRLF input the same as LF input %s frontmatter", (_, frontmatter) => {
+        const lf = frontmatter + [
+            "###### Angry Beehive (Level 2 Hazard Hexer)", "",
+            "A hive full of bees.", "They are angry.", "",
+            "- **EV:** 2", "- **Stamina:** 3", "",
+            "<!-- -->", "> ⭐️ **Deactivate**", "> ", "> Line one.", "> Line two.", "",
+        ].join("\n");
+
+        const dto = reader.read(lf.replace(/\n/g, "\r\n")).toDTO();
+
+        expect(dto).toStrictEqual(reader.read(lf).toDTO());
+        expect(dto.flavor).toBe("A hive full of bees.\nThey are angry.");
+    });
+
     testFiles.forEach(file => {
         it(`should correctly parse ${file}`, () => {
             const inputPath = path.join(inputsDir, file);

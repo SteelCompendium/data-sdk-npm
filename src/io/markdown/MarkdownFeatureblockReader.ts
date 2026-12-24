@@ -10,7 +10,7 @@ export class MarkdownFeatureblockReader extends IDataReader<Featureblock> {
     private featureReader = new MarkdownFeatureReader();
 
     public read(source: string): Featureblock {
-        const { data: fm, content } = matter(source);
+        const { data: fm, content } = matter(source.replace(/\r\n/g, '\n'));
 
         // 1) Title & inline meta (name, level, type)
         const title = this.findFirstHeader(content) ?? String(fm?.item_name ?? fm?.title ?? "").trim();
