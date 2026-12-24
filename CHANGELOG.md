@@ -15,6 +15,10 @@
   as an empty value instead of leaving `ev` unset.
 - The README and the `MarkdownStatblockReader` class comment now say that the Markdown readers
   read the SDK's own sc-md format, not the markdown published in data-unified.
+- `Statblock` and `StatblockDTO` carry `cost` and `flavor` (both optional strings, omitted when
+  empty). Before, both were lost on a JSON or YAML round trip even though
+  `statblock.schema.json` declared them; both now survive. The sc-md statblock reader and
+  writer still do not carry them.
 
 ## 3.1.1
 

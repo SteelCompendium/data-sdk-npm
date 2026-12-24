@@ -11,6 +11,8 @@ export class StatblockDTO extends SteelCompendiumDTO<Statblock> {
     keywords!: string[];
     ev!: string;
     stamina!: string;
+    flavor?: string;
+    cost?: string;
     speed!: number;
     movement!: string;
     size!: string;
@@ -45,6 +47,8 @@ export class StatblockDTO extends SteelCompendiumDTO<Statblock> {
         if (model.keywords !== undefined) data.keywords = model.keywords;
         if (model.ev !== undefined) data.ev = model.ev;
         if (model.stamina !== undefined) data.stamina = model.stamina;
+        if (model.flavor) data.flavor = model.flavor;
+        if (model.cost) data.cost = model.cost;
         if (model.immunities !== undefined && model.immunities.length > 0) data.immunities = model.immunities;
         if (model.weaknesses !== undefined && model.weaknesses.length > 0) data.weaknesses = model.weaknesses;
         if (model.speed !== undefined) data.speed = model.speed;

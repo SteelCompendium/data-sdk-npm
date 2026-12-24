@@ -13,6 +13,8 @@ export class Statblock extends SteelCompendiumModel<StatblockDTO> {
     keywords!: string[];
     ev!: string;
     stamina!: string;
+    flavor?: string;
+    cost?: string;
     immunities?: string[];
     weaknesses?: string[];
     skills?: string[];

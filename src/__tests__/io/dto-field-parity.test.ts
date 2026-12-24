@@ -1,12 +1,14 @@
 import { describe, it, expect } from "@jest/globals";
 import { TreasureDTO, CultureDTO, PerkDTO, StatblockDTO } from "../../dto";
 import { Statblock } from "../../model";
+import { JsonReader, JsonWriter, YamlReader, YamlWriter } from "../../io";
 
 // Round-trip tests for the card-data field-parity additions:
 //   treasure: echelon + string project_goal
 //   culture:  flavor
 //   perk:     flavor
 //   statblock: string free_strike + skills[] (beastheart companions, SC-390)
+//   statblock: cost + flavor, omitted when empty (SC-747)
 // Each constructs a DTO, converts to model and back, and asserts the new
 // fields survive (fromDTO spreads ...dto; partialFromModel copies them back).
 
@@ -59,6 +61,32 @@ describe("DTO field parity round-trips", () => {
         const back = StatblockDTO.fromModel(dto.toModel());
         expect(back.free_strike).toBe(2);
         expect(back.skills).toBeUndefined();
+    });
+
+    it("round-trips statblock cost and flavor", () => {
+        const dto = new StatblockDTO({ name: "Devil Adjudicator", cost: "5 Essence", flavor: "A contract given legs." });
+        const back = StatblockDTO.fromModel(dto.toModel());
+        expect(back.cost).toBe("5 Essence");
+        expect(back.flavor).toBe("A contract given legs.");
+    });
+
+    it.each([
+        ["unset", {}],
+        ["empty", { cost: "", flavor: "" }],
+    ])("omits the statblock cost and flavor keys when %s", (_label, fields) => {
+        const out = new StatblockDTO({ name: "Goblin Warrior", ...fields }).toModel().toDTO();
+        expect(out).not.toHaveProperty("cost");
+        expect(out).not.toHaveProperty("flavor");
+    });
+
+    it.each([
+        ["JSON", new JsonReader(Statblock.modelDTOAdapter), new JsonWriter<Statblock>()],
+        ["YAML", new YamlReader(Statblock.modelDTOAdapter), new YamlWriter<Statblock>()],
+    ])("keeps statblock cost and flavor through a %s write and read", (_format, reader, writer) => {
+        const sb = new Statblock({ name: "Devil Adjudicator", cost: "5 Essence", flavor: "A contract given legs." });
+        const back = reader.read(writer.write(sb));
+        expect(back.cost).toBe("5 Essence");
+        expect(back.flavor).toBe("A contract given legs.");
     });
 
     it("loads a companion statblock from a plain object with a feature_type 'feature' member (DSE readYaml path)", () => {
