@@ -49,11 +49,13 @@ describe('SteelCompendiumIdentifier', () => {
     const allFiles = getTestFiles(dataDir);
 
     allFiles.forEach(file => {
-        const expectedFormat = getExpectedFormat(file);
+        // Relative to dataDir: the checkout's own path may contain "feature" or "statblock"
+        const relativePath = path.relative(dataDir, file);
+        const expectedFormat = getExpectedFormat(relativePath);
         if (expectedFormat === SteelCompendiumFormat.Unknown) {
             return;
         }
-        const expectedModel = getExpectedModel(file);
+        const expectedModel = getExpectedModel(relativePath);
         if (expectedModel === null) {
             return;
         }
