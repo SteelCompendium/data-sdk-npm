@@ -127,6 +127,15 @@ describe("MarkdownFeatureReader effect boundaries", () => {
         ]);
     });
 
+    it("keeps the effect text when an indented bold bullet follows a nested feature", () => {
+        const effects = effectsOf("w1", "> **K**\n> \n> w2", "  - **Foo** w3");
+
+        expect(effects).toHaveLength(2);
+        expect(effects![0].effect).toBe("w1");
+        expect(effects![0].features[0].name).toBe("K");
+        expect(effects![1]).toEqual({effect: "- **Foo** w3"});
+    });
+
     it("starts a new effect for text after a nested feature", () => {
         const effects = effectsOf("> **Kick**\n> \n> A kick.", "The ground shakes.");
 

@@ -123,7 +123,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
                 // - the line isnt a known continuation (tier, nested feature, empty line between nested features, etc),
                 //   i.e. it is text following an effect, roll, tiers or nested features
                 if (lines[lineIdx].startsWith('**') ||
-                    (!lines[lineIdx].trim().startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '')) {
+                    (!(partial.features ? lines[lineIdx] : lines[lineIdx].trim()).startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '')) {
                     effects.push(new Effect(partial));
                     partial = {};
                 }
