@@ -8,6 +8,11 @@ const ORGANIZATIONS = new Set([
     'CHAMPION', 'COMPANION', 'ELITE', 'HORDE', 'LEADER', 'MINION', 'PLATOON', 'RETAINER', 'SOLO',
 ]);
 
+/**
+ * Reads the sc-md format that MarkdownStatblockWriter produces. The markdown published in
+ * data-unified (`en/unified/md` and the other md variants) is a different, display layout
+ * that loses fields here, such as the name; read the `json` or `yaml` files beside it instead.
+ */
 export class MarkdownStatblockReader implements IDataReader<Statblock> {
     private featureReader = new MarkdownFeatureReader();
 
@@ -98,10 +103,25 @@ export class MarkdownStatblockReader implements IDataReader<Statblock> {
             const inner = s.trim().replace(/^\|/, '').replace(/\|$/, '');
             return /^[\s:\-\|]+$/.test(inner);
         };
+        // Splits on unescaped pipes only and turns `\|` back into `|`. Tokenized rather than
+        // split with a regex lookbehind, which older iOS WebKit cannot parse.
         const splitRow = (line: string): string[] => {
-            const inner = line.trim().replace(/^\|\s*/, '').replace(/\s*\|\s*$/, '');
+            let inner = line.trim().replace(/^\|/, '');
+            if (inner.endsWith('|') && !inner.endsWith('\\|')) inner = inner.slice(0, -1);
+
+            const cells: string[] = [];
+            let cell = '';
+            for (const token of inner.match(/\\\||\||[^\\|]+|\\/g) ?? []) {
+                if (token === '|') {
+                    cells.push(cell.trim());
+                    cell = '';
+                } else {
+                    cell += token === '\\|' ? '|' : token;
+                }
+            }
             // preserve empties
-            return inner.split('|').map(c => c.trim());
+            cells.push(cell.trim());
+            return cells;
         };
 
         // Expect: header row, separator, then 3 data rows
@@ -160,9 +180,9 @@ export class MarkdownStatblockReader implements IDataReader<Statblock> {
             partial.role = '';
         }
 
-        // EV M
-        const mEv = (evHdr || '').match(/EV\s+(.+)/i);
-        if (mEv) partial.ev = mEv[1];
+        // EV M; a bare "EV" is an empty value
+        const mEv = (evHdr || '').match(/^EV$|EV\s+(.+)/i);
+        if (mEv) partial.ev = mEv[1] ?? '';
 
         // Data rows start at index 2
         for (let r = 2; r < rows.length; r++) {

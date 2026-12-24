@@ -97,8 +97,11 @@ export class MarkdownStatblockWriter implements IDataWriter<Statblock> {
             cell(this.formatCharacteristic(ch.presence), 'Presence'),
         ];
 
+        // A literal pipe would end the cell, so escape it. This happens before the widths are
+        // computed so the source columns still align.
+        const allRows = [row0, row1, row2, row3].map(r => r.map(c => c.replace(/\|/g, '\\|')));
+
         // ---- compute *raw* widths (so pipes align in source) ----
-        const allRows = [row0, row1, row2, row3];
         const widths = Array(5).fill(0);
         for (const r of allRows) r.forEach((c, i) => { widths[i] = Math.max(widths[i], rawWidth(c ?? '')); });
 
@@ -106,11 +109,11 @@ export class MarkdownStatblockWriter implements IDataWriter<Statblock> {
         const lines = [
             name,
             '',
-            toRow(row0, widths),
+            toRow(allRows[0], widths),
             separator(widths),
-            toRow(row1, widths),
-            toRow(row2, widths),
-            toRow(row3, widths),
+            toRow(allRows[1], widths),
+            toRow(allRows[2], widths),
+            toRow(allRows[3], widths),
         ];
         return lines.join('\n');
     }

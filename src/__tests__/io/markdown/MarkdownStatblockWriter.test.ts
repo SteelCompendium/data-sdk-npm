@@ -27,4 +27,21 @@ describe("MarkdownStatblockWriter", () => {
             expect(result.trim()).toEqual(expectedOutput.trim());
         });
     });
-}); 
+
+    it("escapes pipes in table cells and keeps the source columns aligned", () => {
+        const statblock = new Statblock({
+            name: "Test Creature", level: 1, organization: "Minion", role: "Harrier", keywords: ["Humanoid"],
+            ev: "3", stamina: "5 | 5", speed: 5, movement: "Climb", size: "1M", stability: 0, freeStrike: 1,
+        });
+
+        expect(writer.write(statblock)).toEqual([
+            "###### Test Creature",
+            "",
+            "|     Humanoid      |           -           |        Level 1        |    Minion, Harrier    |         EV 3         |",
+            "|:-----------------:|:---------------------:|:---------------------:|:---------------------:|:--------------------:|",
+            "|  **1M**<br>Size   |    **5**<br>Speed     | **5 \\| 5**<br>Stamina |  **0**<br>Stability   | **1**<br>Free Strike |",
+            "| **-**<br>Immunity | **Climb**<br>Movement |           -           | **-**<br>With Captain |  **-**<br>Weakness   |",
+            "|  **+0**<br>Might  |   **+0**<br>Agility   |   **+0**<br>Reason    |  **+0**<br>Intuition  |  **+0**<br>Presence  |",
+        ].join("\n"));
+    });
+});

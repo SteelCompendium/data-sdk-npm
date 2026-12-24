@@ -92,6 +92,64 @@ describe("MarkdownStatblockReader", () => {
         });
     });
 
+    describe("escaped pipes", () => {
+        const roundTrip = (fields: Partial<Statblock>) => {
+            const statblock = new Statblock({
+                name: "Test Creature", level: 1, organization: "Minion", role: "Harrier", keywords: ["Humanoid"],
+                ev: "3", stamina: "15", speed: 5, movement: "Climb", size: "1M", stability: 2,
+                freeStrike: 4, ...fields,
+            });
+            return reader.read(new MarkdownStatblockWriter().write(statblock)).toDTO();
+        };
+
+        it.each(["5 | 5", "5 | 5 | 5"])("round trips stamina '%s' without losing its neighbours", stamina => {
+            const back = roundTrip({stamina});
+            expect(back.stamina).toBe(stamina);
+            expect(back.stability).toBe(2);
+            expect(back.free_strike).toBe(4);
+        });
+
+        it("round trips a pipe in another cell (with_captain)", () => {
+            const back = roundTrip({withCaptain: "+1 damage | +2 speed", weaknesses: ["Fire 5"]});
+            expect(back.with_captain).toBe("+1 damage | +2 speed");
+            expect(back.weaknesses).toEqual(["Fire 5"]);
+            expect(back.movement).toBe("Climb");
+        });
+
+        it("reads a published-style escaped stamina cell", () => {
+            const md = statblockWith("MINION, HARRIER").replace("**15**<br>Stamina", "**5 \\| 5**<br>Stamina");
+            const dto = reader.read(md).toDTO();
+            expect(dto.stamina).toBe("5 | 5");
+            expect(dto.free_strike).toBe(1);
+        });
+
+        it("keeps an escaped pipe that ends a row with no closing pipe", () => {
+            const md = statblockWith("HORDE, HARRIER").replace("| EV 3 |", "| EV 3 \\|");
+            expect(reader.read(md).toDTO().ev).toBe("3 |");
+        });
+    });
+
+    describe("EV", () => {
+        const withEv = (cell: string) => statblockWith("HORDE, HARRIER").replace("| EV 3 |", `| ${cell} |`);
+
+        it("round trips an empty EV", () => {
+            const statblock = new Statblock({
+                name: "Test Creature", level: 1, organization: "Minion", role: "", keywords: ["Humanoid"],
+                ev: "", stamina: "15", speed: 5, movement: "Climb", size: "1M", stability: 0, freeStrike: 1,
+            });
+            expect(reader.read(new MarkdownStatblockWriter().write(statblock)).toDTO().ev).toBe("");
+        });
+
+        it.each(["", "-"])("leaves ev unset for a '%s' cell", cell => {
+            expect(reader.read(withEv(cell)).toDTO().ev).toBeUndefined();
+        });
+
+        it.each([["EV 3", "3"], ["EV -", "-"], ["EV 3 for four minions", "3 for four minions"]])(
+            "reads '%s' as '%s'", (cell, ev) => {
+                expect(reader.read(withEv(cell)).toDTO().ev).toBe(ev);
+            });
+    });
+
     describe("organization / role split", () => {
         afterEach(() => { jest.restoreAllMocks(); });
 

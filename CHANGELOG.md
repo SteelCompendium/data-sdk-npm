@@ -6,8 +6,15 @@
   organizations. Before, reading one of these statblocks from sc-md lost the organization:
   `organization` came back empty. A Champion or Companion got that word as its `role`; a
   Retainer kept its real role but dropped `Retainer`, with a "multiple non-organization
-  tokens" warning. All three organizations now survive an sc-md round trip. The writer is
-  unchanged.
+  tokens" warning. All three organizations now survive an sc-md round trip. This needed no
+  writer change.
+- A `|` in a statblock table cell, such as the stamina `5 | 5`, no longer breaks the sc-md
+  table. The writer emits `\|` and the reader turns it back into `|`. Before, reading such a
+  statblock back lost `stamina` and `free_strike`, and with two pipes also `stability`.
+- An empty EV (`ev: ""`) now survives an sc-md round trip: the reader reads a bare `EV` cell
+  as an empty value instead of leaving `ev` unset.
+- The README and the `MarkdownStatblockReader` class comment now say that the Markdown readers
+  read the SDK's own sc-md format, not the markdown published in data-unified.
 
 ## 3.1.1
 
