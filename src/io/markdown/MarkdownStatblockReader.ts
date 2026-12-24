@@ -10,8 +10,9 @@ const ORGANIZATIONS = new Set([
 
 /**
  * Reads the sc-md format that MarkdownStatblockWriter produces. The markdown published in
- * data-unified (`en/unified/md` and the other md variants) is a different, display layout
- * that loses fields here, such as the name; read the `json` or `yaml` files beside it instead.
+ * data-unified (`en/unified/md` and the other md variants) is a different layout meant for
+ * display that loses fields here, such as the name; read the `json` or `yaml` files beside it
+ * instead.
  */
 export class MarkdownStatblockReader implements IDataReader<Statblock> {
     private featureReader = new MarkdownFeatureReader();

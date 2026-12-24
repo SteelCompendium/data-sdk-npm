@@ -22,8 +22,8 @@ A TypeScript SDK for reading, writing, and converting structured Draw Steel TTRP
 
 The Markdown readers read the sc-md format this SDK's own writers produce. The markdown
 published in data-unified (`en/unified/md` and the other md variants) is a different layout
-meant for display, and reading it loses fields such as the name; use the `json` or `yaml`
-files beside it instead.
+meant for display, and reading it fails or loses fields such as the name; use the `json` or
+`yaml` files beside it instead.
 
 ## Schemas
 

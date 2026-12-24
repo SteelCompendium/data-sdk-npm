@@ -127,6 +127,12 @@ describe("MarkdownStatblockReader", () => {
             const md = statblockWith("HORDE, HARRIER").replace("| EV 3 |", "| EV 3 \\|");
             expect(reader.read(md).toDTO().ev).toBe("3 |");
         });
+
+        it("round trips a pipe in a header cell and a lone backslash", () => {
+            const back = roundTrip({ev: "3 | 4", withCaptain: "a\\b"});
+            expect(back.ev).toBe("3 | 4");
+            expect(back.with_captain).toBe("a\\b");
+        });
     });
 
     describe("EV", () => {
