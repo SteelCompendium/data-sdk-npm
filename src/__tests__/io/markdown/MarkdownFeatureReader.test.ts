@@ -176,3 +176,143 @@ describe("MarkdownFeatureReader roll line", () => {
         expect(dto.effects).toEqual([{roll}]);
     });
 });
+
+describe("MarkdownFeatureReader effect text", () => {
+    const reader = new MarkdownFeatureReader();
+    const writer = new MarkdownFeatureWriter();
+    const read = (...blocks: string[]) => reader.read(["**Throw Fit**", ...blocks].join("\n\n")).toDTO();
+    const effectsOf = (...blocks: string[]) => read(...blocks).effects;
+
+    it.each([
+        ["named", "**Effect:** Pick one:", {name: "Effect"}],
+        ["unnamed", "Pick one:", {}],
+    ])("keeps a bold bullet that names no tier in %s effect text", (_, first, named) => {
+        const bullets = "- **Fire:** 17+ damage\n- **Ice**: 2 damage";
+
+        expect(effectsOf(`${first}\n${bullets}`)).toEqual([
+            {...named, effect: `Pick one:\n${bullets}`},
+        ]);
+    });
+
+    it.each([
+        ["a roll", ["**Power Roll + 2:**"]],
+        ["tiers", ["**Power Roll + 2:**", "- **≤11:** a"]],
+        ["a nested feature", ["> **Kick**\n> \n> A kick."]],
+    ])("starts a new effect for a bold bullet that names no tier after %s", (_, before) => {
+        const effects = effectsOf(...before, "- **Fire:** 2 damage");
+
+        expect(effects).toHaveLength(2);
+        expect(effects![1]).toEqual({effect: "- **Fire:** 2 damage"});
+    });
+
+    it.each([
+        ["named", "**Effect:** ", {name: "Effect"}],
+        ["unnamed", "", {}],
+    ])("keeps the blank lines inside %s effect text", (_, label, named) => {
+        const text = "One.\n\nTwo.\n\n\nThree.\n  \nFour.";
+
+        expect(effectsOf(`${label}${text}`)).toEqual([{...named, effect: text}]);
+    });
+
+    it("keeps a single newline in unnamed effect text single", () => {
+        expect(effectsOf("One.\nTwo.\nThree.")).toEqual([{effect: "One.\nTwo.\nThree."}]);
+    });
+
+    it("keeps the blank lines of a nested feature written as bare '>' lines", () => {
+        const effects = effectsOf("> **Kick**\n>\n> **Effect:** One.\n>\n> - **Fire:** two");
+
+        expect(effects![0].features[0].effects).toEqual([{name: "Effect", effect: "One.\n\n- **Fire:** two"}]);
+    });
+
+    it.each([
+        ["no blank line", "\n"], ["one blank line", "\n\n"], ["several blank lines", "\n\n\n\n"],
+        ["whitespace-only lines", "\n  \n\t\n"],
+    ])("reads the components with %s between them", (_, gap) => {
+        const content = [
+            "", "**Shove**", "*A shove.*",
+            "| **Melee** | **Maneuver** |\n|---|---:|\n| **📏 Melee 1** | **🎯 One creature** |",
+            "**Trigger:** A creature moves.", "**Effect:** It is pushed.",
+            "**Power Roll + 2:**", "- **≤11:** a", "- **17+:** c", "",
+        ].join(gap);
+
+        expect(reader.read(content).toDTO()).toStrictEqual({
+            type: "feature", feature_type: "ability", name: "Shove", flavor: "A shove.",
+            keywords: ["Melee"], usage: "Maneuver", distance: "Melee 1", target: "One creature",
+            trigger: "A creature moves.",
+            effects: [{name: "Effect", effect: "It is pushed."}, {roll: "Power Roll + 2", tier1: "a", tier3: "c"}],
+        });
+    });
+
+    it.each([
+        ["between paragraphs", "One.\n\n<!-- c -->\n\nTwo.", "One.\n\nTwo."],
+        ["before a blank line", "One.\n<!-- c -->\n\nTwo.", "One.\n\nTwo."],
+        ["after a blank line", "One.\n\n<!-- c -->\nTwo.", "One.\n\nTwo."],
+        ["between two lines", "One.\n<!-- c -->\nTwo.", "One.\nTwo."],
+        ["twice between paragraphs", "One.\n\n<!-- a -->\n\n<!-- b -->\n\nTwo.", "One.\n\nTwo."],
+    ])("leaves no extra blank line for a comment %s", (_, text, expected) => {
+        expect(effectsOf(`**Effect:** ${text}`)).toEqual([{name: "Effect", effect: expected}]);
+    });
+
+    it("makes no effect of a comment standing between components", () => {
+        expect(effectsOf("**Power Roll + 2:**", "<!-- a -->", "- **≤11:** a", "<!-- b -->", "**Effect:** b")).toEqual([
+            {roll: "Power Roll + 2", tier1: "a"},
+            {name: "Effect", effect: "b"},
+        ]);
+    });
+
+    it.each([
+        "1–5 Ferocity", "1-5 Ferocity", "Spend 1–5 Ferocity", "Spend 1-5 Ferocity",
+    ])("reads '%s' as a cost", cost => {
+        expect(effectsOf(`**${cost}:** You roar.`)).toEqual([{cost, effect: "You roar."}]);
+    });
+
+    it("ends the trigger text at a blank line", () => {
+        const dto = read("**Trigger:** A creature moves.\nOr it stands.", "You react.");
+
+        expect(dto.trigger).toBe("A creature moves.\nOr it stands.");
+        expect(dto.effects).toEqual([{effect: "You react."}]);
+    });
+
+    it("reads a second Trigger as an effect named Trigger", () => {
+        const dto = read("**Trigger:** A creature moves.", "**Trigger:** A creature falls.");
+
+        expect(dto.trigger).toBe("A creature moves.");
+        expect(dto.effects).toEqual([{name: "Trigger", effect: "A creature falls."}]);
+    });
+
+    it("writes the same bytes after reading paragraphs, bullets and a nested feature", () => {
+        const text = "One.\n\n- **Fire:** two\n- three\n\nFour.";
+        const md = writer.write(new Feature({
+            feature_type: FeatureType.Trait, name: "Throw Fit",
+            effects: [
+                new Effect({name: "Effect", effect: text}),
+                new Effect({features: [new Feature({
+                    feature_type: FeatureType.Trait, name: "Kick", icon: "⭐️", effects: [new Effect({effect: text})],
+                })]}),
+            ],
+        }));
+
+        expect(writer.write(reader.read(md))).toBe(md);
+    });
+});
+
+describe("MarkdownFeatureReader links", () => {
+    const reader = new MarkdownFeatureReader();
+    const link = "[Stamina](scc.v1:mcdm.heroes.v1/rule.health/stamina)";
+
+    it("does not read a link target as the cost of a title or an effect", () => {
+        const dto = reader.read(`**Pooled ${link}**\n\n**${link}:** Shared.`).toDTO();
+
+        expect(dto.name).toBe(`Pooled ${link}`);
+        expect(dto.cost).toBeUndefined();
+        expect(dto.effects).toEqual([{name: link, effect: "Shared."}]);
+    });
+
+    it("reads the cost after a name that holds a link", () => {
+        const dto = reader.read(`**Pooled ${link} (2 Essence)**\n\n**${link} (1 Essence):** Shared.`).toDTO();
+
+        expect(dto.name).toBe(`Pooled ${link}`);
+        expect(dto.cost).toBe("2 Essence");
+        expect(dto.effects).toEqual([{name: link, cost: "1 Essence", effect: "Shared."}]);
+    });
+});

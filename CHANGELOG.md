@@ -35,6 +35,19 @@
   back as `scc.v1mcdm…`, which broke the link.
 - The sc-md feature, statblock and featureblock readers accept CRLF line endings. Before, a
   statblock with CRLF endings and a title line lost its whole table.
+- A bold bullet such as `- **Label:** text` stays in effect text. A `- **…` line is a power roll
+  tier only when its bold label names a tier (`≤11`, `12-16`, `17+`, `19-20`). Before, any
+  other such bullet was dropped.
+- Effect text keeps its paragraph breaks. Before, the reader removed every blank line, so a
+  multi-paragraph effect came back as one block, and an effect with no name came back with an
+  extra blank line after its first line.
+- A cost range such as `1–5 Ferocity` or `Spend 1–5 Ferocity`, with an en dash or a hyphen, is
+  read as a cost. Before, it was read as the effect's name.
+- A trigger's text ends at a blank line, so unnamed text after it is read as an effect. A second
+  `**Trigger:**` in one feature is read as an effect named `Trigger`, where it used to
+  overwrite the first.
+- A markdown link at the end of a title or an effect name is no longer split. Before, its
+  target was read as the cost, and writing the feature again broke the link.
 
 ## 3.1.1
 

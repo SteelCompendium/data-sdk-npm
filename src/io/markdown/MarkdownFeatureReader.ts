@@ -7,6 +7,12 @@ const ABILITY_TYPES = new Set([
     'signature', 'signature ability', 'heroic', 'heroic ability', 'triggered', 'free-strike', 'free strike',
 ]);
 
+// Text ending in a markdown link: that trailing `(…)` is the link's target, not a cost
+const ENDS_WITH_LINK = /\]\([^()]*\)$/;
+
+// A line that is an HTML comment and nothing else
+const COMMENT_LINE = /^\s*<!--.*?-->\s*$/;
+
 /**
  * Reads the sc-md format that MarkdownFeatureWriter produces.
  *
@@ -16,7 +22,9 @@ const ABILITY_TYPES = new Set([
  *
  * The format cannot represent some things: text followed by a roll reads as two effects, an
  * unnamed effect right after effect text, named or not, reads as part of it, and an icon the
- * writer supplied by default is read back as set.
+ * writer supplied by default is read back as set. Inside effect text, a `**Label:**` paragraph
+ * reads as its own effect, tier bullets as tiers and a blockquote as a nested feature. An effect
+ * named Trigger reads as the feature's trigger.
  */
 export class MarkdownFeatureReader implements IDataReader<Feature> {
     public constructor() {
@@ -49,16 +57,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
             lines = lines.map(l => l.replace(/^\s*>\s?/, ''));
         }
 
-        // Only keep non-empty lines or empty lines where the next line starts a blockquote
-        lines = lines.filter((line, i, arr) => {
-            const notEmpty = line.trim() !== "";
-            const nextStartsBlockquote = arr[i + 1]?.startsWith(">") ?? false;
-            return notEmpty || nextStartsBlockquote;
-        });
-
-        // TODO - this might be the cause for needing the extra newline in the unnamed effect case
-        // lines = lines.filter(line => line.trim() !== '');
-        let i = 0;
+        let i = this.skipBlankLines(0, lines);
 
         // Title, icon, and Cost
         const titleLine = lines[i];
@@ -72,17 +71,20 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         if (parsed.icon || partial.name || parsed.cost) {
             i++
         }
+        i = this.skipBlankLines(i, lines);
 
         // Flavor Text
         if (i < lines.length && lines[i].startsWith('*') && !lines[i].startsWith('**')) {
             partial.flavor = lines[i++].replace(/\*/g, '');
+            i = this.skipBlankLines(i, lines);
         }
 
         // Table
         partial.feature_type = FeatureType.Trait;
         if (i < lines.length && lines[i].includes('|')) {
             const [keywords, usage] = this.splitTableRow(lines[i++]);
-            i++; // Skip separator
+            i = this.skipBlankLines(i, lines) + 1; // Skip separator
+            i = this.skipBlankLines(i, lines);
             const [distanceCell, targetCell]: string[] = lines[i]?.includes('|') ? this.splitTableRow(lines[i++]) : [];
             const distance = distanceCell?.replace('📏', '').trim();
             const target = targetCell?.replace('🎯', '').trim();
@@ -98,6 +100,15 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         return new Feature(partial);
     }
 
+    // Skips blank lines between components, all but one right before a blockquote: that one keeps
+    // a nested feature from being read as the title or a table
+    private skipBlankLines(lineIdx: number, lines: string[]): number {
+        while (lineIdx < lines.length && lines[lineIdx].trim() === '' && !lines[lineIdx + 1]?.startsWith('>')) {
+            lineIdx++;
+        }
+        return lineIdx;
+    }
+
     // Strips only the outer pipes before splitting, so that empty cells keep their column
     private splitTableRow(line: string): string[] {
         return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.replace(/\*/g, '').trim());
@@ -106,11 +117,11 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
     private parseEffects(lineIdx: number, lines: string[], effects: Effect[], feature: Partial<Feature>) {
         let partial: Partial<Effect> = {};
         while (lineIdx < lines.length) {
-            // Special case for **Trigger:**
-            if (lines[lineIdx].startsWith('**Trigger:**')) {
+            // Special case for **Trigger:**; a second one is an effect named Trigger
+            if (feature.trigger === undefined && lines[lineIdx].startsWith('**Trigger:**')) {
                 let triggerText = lines[lineIdx].substring('**Trigger:**'.length).trim();
                 lineIdx++;
-                const __ret = this.readUntilNextEffectComponent(lineIdx, lines, triggerText);
+                const __ret = this.readUntilNextEffectComponent(lineIdx, lines, triggerText, true);
                 lineIdx = __ret.lineIdx;
                 feature.trigger = __ret.effect;
                 continue;
@@ -123,7 +134,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
                 // - the line isnt a known continuation (tier, nested feature, empty line between nested features, etc),
                 //   i.e. it is text following an effect, roll, tiers or nested features
                 if (lines[lineIdx].startsWith('**') ||
-                    (!(partial.features ? lines[lineIdx] : lines[lineIdx].trim()).startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '')) {
+                    (!this.tierField(partial.features ? lines[lineIdx] : lines[lineIdx].trim()) && !lines[lineIdx].startsWith('> ') && !this.isComment(lines[lineIdx]) && lines[lineIdx].trim() !== '')) {
                     effects.push(new Effect(partial));
                     partial = {};
                 }
@@ -142,7 +153,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
     private parseEffectSubblock(lineIdx: number, lines: string[], currentEffect: Partial<Effect>): number {
         const line = lines[lineIdx];
 
-        if (lines[lineIdx].startsWith('<!-- -->')){
+        if (this.isComment(line)) {
             lineIdx++;
             return lineIdx;
         }
@@ -171,8 +182,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         }
 
         // Power Roll Tiers
-        let hasTiers = this.peekToCheckForTiers(lineIdx, lines);
-        if (hasTiers) {
+        if (this.tierField(line.trim())) {
             return this.parseTiers(lineIdx, lines, currentEffect);
         }
 
@@ -195,8 +205,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         // If we've reached here and the line is not empty, it must be an effect without a name/cost
         if (line.trim()) {
             lineIdx++;
-            // im not sure I fully understand why this one needs en extra newline, so im calling it out
-            const __ret = this.readUntilNextEffectComponent(lineIdx, lines, line + '\n');
+            const __ret = this.readUntilNextEffectComponent(lineIdx, lines, line);
             lineIdx = __ret.lineIdx;
             currentEffect.effect = __ret.effect;
             return lineIdx;
@@ -214,31 +223,70 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
     }
 
     // Continues reading lines until the next effect component (effect name, power roll, tier, nested feature, etc)
-    // Returns the line index and the effect text
-    private readUntilNextEffectComponent(lineIdx: number, lines: string[], effect: string) {
+    // Returns the line index and the effect text. Blank lines are part of the text unless `endsAtBlank`.
+    private readUntilNextEffectComponent(lineIdx: number, lines: string[], firstLine: string, endsAtBlank = false) {
+        const text = [firstLine];
+        let started = firstLine !== '';
         while (lineIdx < lines.length && !this.lineStartsNewEffectComponent(lines[lineIdx])) {
-            effect += '\n' + lines[lineIdx];
+            const blank = lines[lineIdx].trim() === '';
+            if (endsAtBlank && blank && started) break;
+            started ||= !blank;
+            text.push(lines[lineIdx]);
             lineIdx++;
         }
-        effect = effect.replace(/^\s*<!--.*?-->\s*$/gm, "").trim();
+        const effect = this.removeCommentLines(text).join('\n').trim();
         return {lineIdx, effect};
+    }
+
+    // A comment between components is skipped, not read as text
+    private isComment(line: string): boolean {
+        return line.startsWith('<!-- -->') || COMMENT_LINE.test(line);
+    }
+
+    // Drops comment-only lines, along with the blank lines that would double up where one stood
+    private removeCommentLines(lines: string[]): string[] {
+        const kept: string[] = [];
+        let removed = false;
+        for (const line of lines) {
+            if (COMMENT_LINE.test(line)) {
+                removed = true;
+                continue;
+            }
+            if (removed && line.trim() === '' && kept[kept.length - 1]?.trim() === '') continue;
+            removed = false;
+            kept.push(line);
+        }
+        return kept;
     }
 
     // returns true if given line starts a new effect component (effect name, power roll, tier, nested feature, etc)
     private lineStartsNewEffectComponent(line: string): boolean {
-        return line.startsWith('**') || line.startsWith('- **') || line.startsWith('> ');
+        return line.startsWith('**') || !!this.tierField(line) || line.startsWith('> ');
+    }
+
+    // The effect field a tier line fills. A `- **` bullet is a tier only when its bold label names
+    // one; any other is effect text.
+    private tierField(line: string): 'tier1' | 'tier2' | 'tier3' | 'crit' | undefined {
+        const label = line.match(/^- \*\*+([^:]*?)(?:\*\*|:)/)?.[1];
+        if (label === undefined || !line.includes(':')) return undefined;
+        if (label.includes('≤11')) return 'tier1';
+        if (label.includes('12-16')) return 'tier2';
+        if (label.includes('17+')) return 'tier3';
+        if (label.includes('19-20')) return 'crit';
+        return undefined;
     }
 
     private parseNameAndCost(nameAndCost: string, currEffect: Partial<Effect>) {
         // Just cost (ex: `1+ Piety`)
-        if (nameAndCost.match(/^\d+\+*\s*\w+/) || nameAndCost.match(/^Spend \d+\+*\s*\w+/)) {
+        // A range such as `1–5 Ferocity` (en dash or hyphen) is a cost too
+        if (nameAndCost.match(/^(?:Spend )?\d+(?:[–-]\d+)?\+*\s*\w+/)) {
             currEffect.cost = nameAndCost;
             return;
         }
 
         // Name and cost (ex: `Eat (1 Piety)`)
         const nameWithCost = nameAndCost.match(/^(.*)\s*\((.*)\)/);
-        if (nameWithCost) {
+        if (nameWithCost && !ENDS_WITH_LINK.test(nameAndCost)) {
             currEffect.name = nameWithCost[1].trim();
             currEffect.cost = nameWithCost[2].trim();
             return;
@@ -284,7 +332,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
             ability_type = group[2].trim();
             group = name.match(trailingGroup);
         }
-        if (group) {
+        if (group && !ENDS_WITH_LINK.test(name)) {
             name = group[1].trim();
             cost = group[2].trim();
         }
@@ -298,32 +346,16 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
     }
 
     private parseTiers(i: number, lines: string[], effect: Partial<Effect>) {
-        while (i < lines.length && (lines[i].trim().startsWith('- **') || lines[i].trim() === '')) {
+        while (i < lines.length) {
             const tierLine = lines[i].trim();
-            if (tierLine === '') {
-                i++;
-                continue;
+            const field = this.tierField(tierLine);
+            if (field) {
+                effect[field] = tierLine.substring(tierLine.indexOf(':') + 1).replace(/^\*\*\s*/, "").trim();
+            } else if (tierLine !== '') {
+                break;
             }
-            const separatorIndex = tierLine.indexOf(':');
-            const tier = tierLine.substring(0, separatorIndex);
-            const description = tierLine.substring(separatorIndex + 1).replace(/^\*\*\s*/, "").trim();
-            if (tier.includes('≤11')) effect.tier1 = description.trim();
-            else if (tier.includes('12-16')) effect.tier2 = description.trim();
-            else if (tier.includes('17+')) effect.tier3 = description.trim();
-            else if (tier.includes('19-20')) effect.crit = description.trim();
             i++;
         }
         return i;
-    }
-
-    private peekToCheckForTiers(i: number, lines: string[]) {
-        // Peek ahead to see if there are roll tiers
-        if (i < lines.length) {
-            const line = lines[i].trim();
-            if (line.startsWith('- **') && line.includes(':')) {
-                return true
-            }
-        }
-        return false;
     }
 }
