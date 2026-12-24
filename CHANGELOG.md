@@ -21,7 +21,7 @@
   writer still do not carry them.
 - The sc-md readers no longer read an ability's cost as its ability type. A trailing `(…)` in
   a title is an ability type only when it is Signature, Signature Ability, Heroic, Heroic
-  Ability, Triggered or Free-strike (any case); anything else is a cost. In
+  Ability, Triggered or Free-strike (or Free Strike), in any case; anything else is a cost. In
   `Name (9 Wrath) (Triggered)` both are now read, where `(9 Wrath)` used to stay in the name.
   Villain actions now read as `cost`, as in the published data, and so do `Encounter` and
   `With All of Us`. Before, all of these came back as `ability_type`, so code that looks there

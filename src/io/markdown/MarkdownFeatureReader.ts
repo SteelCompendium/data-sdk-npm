@@ -4,19 +4,19 @@ import * as yaml from 'js-yaml';
 
 // The closed set of ability types; a title's trailing `(…)` holding anything else is a cost.
 const ABILITY_TYPES = new Set([
-    'signature', 'signature ability', 'heroic', 'heroic ability', 'triggered', 'free-strike',
+    'signature', 'signature ability', 'heroic', 'heroic ability', 'triggered', 'free-strike', 'free strike',
 ]);
 
 /**
  * Reads the sc-md format that MarkdownFeatureWriter produces.
  *
  * Title: a trailing `(…)` is the ability type when it is Signature, Signature Ability, Heroic,
- * Heroic Ability, Triggered or Free-strike (any case), and otherwise the cost. In
- * `Name (cost) (type)` both are read.
+ * Heroic Ability, Triggered or Free-strike (or Free Strike), in any case, and otherwise the
+ * cost. In `Name (cost) (type)` both are read.
  *
- * The format cannot represent some things: text followed by a roll reads as two effects,
- * consecutive unnamed effects read as one, and an icon the writer supplied by default is read
- * back as set.
+ * The format cannot represent some things: text followed by a roll reads as two effects, an
+ * unnamed effect right after effect text, named or not, reads as part of it, and an icon the
+ * writer supplied by default is read back as set.
  */
 export class MarkdownFeatureReader implements IDataReader<Feature> {
     public constructor() {
@@ -83,7 +83,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         if (i < lines.length && lines[i].includes('|')) {
             const [keywords, usage] = this.splitTableRow(lines[i++]);
             i++; // Skip separator
-            const [distanceCell, targetCell] = this.splitTableRow(lines[i++]);
+            const [distanceCell, targetCell]: string[] = lines[i]?.includes('|') ? this.splitTableRow(lines[i++]) : [];
             const distance = distanceCell?.replace('📏', '').trim();
             const target = targetCell?.replace('🎯', '').trim();
             // An empty cell leaves its field unset
@@ -123,7 +123,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
                 // - the line isnt a known continuation (tier, nested feature, empty line between nested features, etc),
                 //   i.e. it is text following an effect, roll, tiers or nested features
                 if (lines[lineIdx].startsWith('**') ||
-                    (!lines[lineIdx].startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '')) {
+                    (!lines[lineIdx].trim().startsWith('- **') && !lines[lineIdx].startsWith('> ') && !lines[lineIdx].startsWith('<!-- -->') && lines[lineIdx].trim() !== '')) {
                     effects.push(new Effect(partial));
                     partial = {};
                 }

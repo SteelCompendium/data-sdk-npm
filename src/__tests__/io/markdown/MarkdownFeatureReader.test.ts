@@ -43,7 +43,7 @@ describe("MarkdownFeatureReader title line", () => {
     });
 
     it.each([
-        "Signature", "Signature Ability", "Heroic", "Heroic Ability", "Triggered", "Free-strike", "free-STRIKE",
+        "Signature", "Signature Ability", "Heroic", "Heroic Ability", "Triggered", "Free-strike", "free-STRIKE", "Free Strike",
     ])("reads '(%s)' as an ability type", abilityType => {
         const dto = read(`Shoot! (${abilityType})`);
         expect(dto.name).toBe("Shoot!");
@@ -81,6 +81,24 @@ describe("MarkdownFeatureReader ability table", () => {
 
         expect(back).toStrictEqual(feature.toDTO());
     });
+
+    const tableHead = "**Shove**\n\n| **Melee** | **Maneuver** |\n|---|---:|";
+
+    it("does not take the line after a table without a data row as a cell", () => {
+        const dto = reader.read(`${tableHead}\n\n**Power Roll + 2:**\n- **≤11:** a`).toDTO();
+
+        expect(dto.distance).toBeUndefined();
+        expect(dto.target).toBeUndefined();
+        expect(dto.effects).toEqual([{roll: "Power Roll + 2", tier1: "a"}]);
+    });
+
+    it("reads a table whose separator is the last line", () => {
+        const dto = reader.read(tableHead).toDTO();
+
+        expect(dto.keywords).toEqual(["Melee"]);
+        expect(dto.usage).toBe("Maneuver");
+        expect(dto.effects).toEqual([]);
+    });
 });
 
 describe("MarkdownFeatureReader effect boundaries", () => {
@@ -98,6 +116,14 @@ describe("MarkdownFeatureReader effect boundaries", () => {
         expect(effectsOf("**Power Roll + 2:**", "- **≤11:** 2 damage\n- **17+:** 6 damage", "The ground shakes.")).toEqual([
             {roll: "Power Roll + 2", tier1: "2 damage", tier3: "6 damage"},
             {effect: "The ground shakes."},
+        ]);
+    });
+
+    it.each([
+        ["two spaces", "  "], ["one space", " "], ["a tab", "\t"],
+    ])("keeps tiers indented by %s on their roll", (_, indent) => {
+        expect(effectsOf("**Power Roll + 2:**", `${indent}- **≤11:** a\n${indent}- **17+:** c`)).toEqual([
+            {roll: "Power Roll + 2", tier1: "a", tier3: "c"},
         ]);
     });
 
