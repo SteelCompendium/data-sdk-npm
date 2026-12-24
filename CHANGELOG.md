@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The sc-md statblock reader recognizes the `Champion`, `Companion` and `Retainer`
+  organizations. Before, reading one of these statblocks from sc-md lost the organization:
+  `organization` came back empty. A Champion or Companion got that word as its `role`; a
+  Retainer kept its real role but dropped `Retainer`, with a "multiple non-organization
+  tokens" warning. All three organizations now survive an sc-md round trip. The writer is
+  unchanged.
+
 ## 3.1.1
 
 Additive schema fix; no code changes (#16, contributed by LegendaryGatz).

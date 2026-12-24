@@ -2,6 +2,12 @@ import {Feature, FeatureType, Statblock} from "../../model";
 import {IDataReader} from "../IDataReader";
 import {MarkdownFeatureReader} from "./MarkdownFeatureReader";
 
+// Upper-cased organizations, used to tell the organization apart from the role in the
+// header cell. Must cover every organization the unified data emits.
+const ORGANIZATIONS = new Set([
+    'CHAMPION', 'COMPANION', 'ELITE', 'HORDE', 'LEADER', 'MINION', 'PLATOON', 'RETAINER', 'SOLO',
+]);
+
 export class MarkdownStatblockReader implements IDataReader<Statblock> {
     private featureReader = new MarkdownFeatureReader();
 
@@ -129,11 +135,10 @@ export class MarkdownStatblockReader implements IDataReader<Statblock> {
         // Roles header contains "Organization, Role" or just "Organization" or '-'
         if (rolesHdr && rolesHdr !== '-') {
             const parts = rolesHdr.split(',').map(s => s.trim()).filter(Boolean);
-            const organizations = new Set(['MINION', 'HORDE', 'PLATOON', 'ELITE', 'SOLO', 'LEADER']);
             partial.organization = '';
             partial.role = '';
             for (const part of parts) {
-                if (organizations.has(part.toUpperCase())) {
+                if (ORGANIZATIONS.has(part.toUpperCase())) {
                     partial.organization = part;
                 } else {
                     // A statblock is expected to carry a single role. If a second

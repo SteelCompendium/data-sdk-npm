@@ -69,7 +69,7 @@ describe("MarkdownStatblockReader", () => {
 
     describe("companion round trip (skills + text free strike)", () => {
         const companion = () => new Statblock({
-            name: "Panther", level: 1, role: "", organization: "", keywords: ["Animal", "Companion"],
+            name: "Panther", level: 1, role: "", organization: "Companion", keywords: ["Animal", "Companion"],
             ev: "", stamina: "= yours", speed: 7, movement: "Climb", size: "1M", stability: 1,
             freeStrike: "1 + M", skills: ["Sneak", "Hide"],
         });
@@ -128,5 +128,40 @@ describe("MarkdownStatblockReader", () => {
             reader.read(statblockWith("HORDE, HARRIER")).toDTO();
             expect(warn).not.toHaveBeenCalled();
         });
+
+        it("warns when a cell has two tokens that are not organizations", () => {
+            const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+            const dto = reader.read(statblockWith("Harrier, Ambusher")).toDTO();
+            expect(dto.organization).toBe("");
+            expect(dto.role).toBe("Ambusher");
+            expect(warn).toHaveBeenCalledTimes(1);
+        });
     });
-}); 
+
+    describe("organization / role round trip", () => {
+        afterEach(() => { jest.restoreAllMocks(); });
+
+        const roundTrip = (organization: string, role: string) => {
+            const statblock = new Statblock({
+                name: "Test Creature", level: 1, organization, role, keywords: ["Humanoid"],
+                ev: "3", stamina: "15", speed: 5, movement: "Climb", size: "1M", stability: 0,
+                freeStrike: 1,
+            });
+            return reader.read(new MarkdownStatblockWriter().write(statblock)).toDTO();
+        };
+
+        // Every organization the unified data emits.
+        const organizations = [
+            "Champion", "Companion", "Elite", "Horde", "Leader", "Minion", "Platoon", "Retainer", "Solo",
+        ];
+        const cases = organizations.flatMap(organization => [[organization, "Harrier"], [organization, ""]]);
+
+        it.each([...cases, ["", "Harrier"]])("keeps organization '%s' and role '%s'", (organization, role) => {
+            const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+            const back = roundTrip(organization, role);
+            expect(back.organization).toBe(organization);
+            expect(back.role).toBe(role);
+            expect(warn).not.toHaveBeenCalled();
+        });
+    });
+});
