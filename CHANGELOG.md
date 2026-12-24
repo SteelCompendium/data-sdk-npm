@@ -36,8 +36,9 @@
 - The sc-md feature, statblock and featureblock readers accept CRLF line endings. Before, a
   statblock with CRLF endings and a title line lost its whole table.
 - A bold bullet such as `- **Label:** text` stays in effect text. A `- **…` line is a power roll
-  tier only when its bold label names a tier (`≤11`, `12-16`, `17+`, `19-20`). Before, any
-  other such bullet was dropped.
+  tier only when its bold label names a tier (`≤11`, `12-16`, `17+`, `19-20`; an en dash works
+  like the hyphen). Before, any other such bullet was dropped. A repeated tier starts a new
+  effect instead of overwriting the first.
 - Effect text keeps its paragraph breaks. Before, the reader removed every blank line, so a
   multi-paragraph effect came back as one block, and an effect with no name came back with an
   extra blank line after its first line.

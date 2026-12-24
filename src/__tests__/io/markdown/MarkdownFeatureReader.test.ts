@@ -316,3 +316,51 @@ describe("MarkdownFeatureReader links", () => {
         expect(dto.effects).toEqual([{name: link, cost: "1 Essence", effect: "Shared."}]);
     });
 });
+
+describe("MarkdownFeatureReader tier and name edges", () => {
+    const reader = new MarkdownFeatureReader();
+    const read = (...blocks: string[]) => reader.read(["**Throw Fit**", ...blocks].join("\n\n")).toDTO();
+    const effectsOf = (...blocks: string[]) => read(...blocks).effects;
+
+    it.each([
+        ["without a comment", []],
+        ["with a comment", ["<!-- note -->"]],
+    ])("starts a new effect for a repeated tier %s between", (_, between) => {
+        expect(effectsOf("- **≤11:** a", ...between, "- **≤11:** b")).toEqual([{tier1: "a"}, {tier1: "b"}]);
+    });
+
+    it("reads tier labels written with an en dash", () => {
+        expect(effectsOf("**Power Roll + 2:**", "- **≤11:** a\n- **12–16:** b\n- **17+:** c\n- **19–20:** d")).toEqual([
+            {roll: "Power Roll + 2", tier1: "a", tier2: "b", tier3: "c", crit: "d"},
+        ]);
+    });
+
+    it("reads a Natural 19-20 tier as the crit", () => {
+        expect(effectsOf("**Power Roll + 2:**", "- **17+:** c\n- **Natural 19-20:** d")).toEqual([
+            {roll: "Power Roll + 2", tier3: "c", crit: "d"},
+        ]);
+    });
+
+    it("keeps a bullet that names a tier only outside its bold label", () => {
+        expect(effectsOf("**Effect:** Pick one:\n- **Fire** 17+: b")).toEqual([
+            {name: "Effect", effect: "Pick one:\n- **Fire** 17+: b"},
+        ]);
+    });
+
+    it.each(["1-10", "2-12", "1–10"])("reads the digits-only range '%s' as a name", name => {
+        expect(effectsOf(`**${name}:** t`)).toEqual([{name, effect: "t"}]);
+    });
+
+    it.each([
+        "[A](http://h/a_(b))", "Eat (2 [A](url))", "[A](url) tail", "Eat (1 X) more",
+    ])("keeps the whole of the effect name '%s'", name => {
+        expect(effectsOf(`**${name}:** t`)).toEqual([{name, effect: "t"}]);
+    });
+
+    it("reads trigger text that follows a blank line", () => {
+        const dto = read("**Trigger:**", "A creature moves.");
+
+        expect(dto.trigger).toBe("A creature moves.");
+        expect(dto.effects).toEqual([]);
+    });
+});

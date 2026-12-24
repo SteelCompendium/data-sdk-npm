@@ -133,8 +133,9 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
                 // - the line starts with a new effect component (is bold: power roll, effect name, etc) OR
                 // - the line isnt a known continuation (tier, nested feature, empty line between nested features, etc),
                 //   i.e. it is text following an effect, roll, tiers or nested features
+                const field = this.tierField(partial.features ? lines[lineIdx] : lines[lineIdx].trim());
                 if (lines[lineIdx].startsWith('**') ||
-                    (!this.tierField(partial.features ? lines[lineIdx] : lines[lineIdx].trim()) && !lines[lineIdx].startsWith('> ') && !this.isComment(lines[lineIdx]) && lines[lineIdx].trim() !== '')) {
+                    ((!field || partial[field] !== undefined) && !lines[lineIdx].startsWith('> ') && !this.isComment(lines[lineIdx]) && lines[lineIdx].trim() !== '')) {
                     effects.push(new Effect(partial));
                     partial = {};
                 }
@@ -270,22 +271,22 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         const label = line.match(/^- \*\*+([^:]*?)(?:\*\*|:)/)?.[1];
         if (label === undefined || !line.includes(':')) return undefined;
         if (label.includes('≤11')) return 'tier1';
-        if (label.includes('12-16')) return 'tier2';
+        if (/12[–-]16/.test(label)) return 'tier2';
         if (label.includes('17+')) return 'tier3';
-        if (label.includes('19-20')) return 'crit';
+        if (/19[–-]20/.test(label)) return 'crit';
         return undefined;
     }
 
     private parseNameAndCost(nameAndCost: string, currEffect: Partial<Effect>) {
         // Just cost (ex: `1+ Piety`)
         // A range such as `1–5 Ferocity` (en dash or hyphen) is a cost too
-        if (nameAndCost.match(/^(?:Spend )?\d+(?:[–-]\d+)?\+*\s*\w+/)) {
+        if (nameAndCost.match(/^(?:Spend )?(?:\d+\+*\s*\w+|\d+[–-]\d+\+*\s*[^\W\d])/)) {
             currEffect.cost = nameAndCost;
             return;
         }
 
         // Name and cost (ex: `Eat (1 Piety)`)
-        const nameWithCost = nameAndCost.match(/^(.*)\s*\((.*)\)/);
+        const nameWithCost = nameAndCost.match(/^(.*?)\s*\(([^()]+)\)$/);
         if (nameWithCost && !ENDS_WITH_LINK.test(nameAndCost)) {
             currEffect.name = nameWithCost[1].trim();
             currEffect.cost = nameWithCost[2].trim();
@@ -349,7 +350,7 @@ export class MarkdownFeatureReader implements IDataReader<Feature> {
         while (i < lines.length) {
             const tierLine = lines[i].trim();
             const field = this.tierField(tierLine);
-            if (field) {
+            if (field && effect[field] === undefined) {
                 effect[field] = tierLine.substring(tierLine.indexOf(':') + 1).replace(/^\*\*\s*/, "").trim();
             } else if (tierLine !== '') {
                 break;
