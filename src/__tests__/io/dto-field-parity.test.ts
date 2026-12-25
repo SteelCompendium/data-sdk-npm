@@ -3,7 +3,7 @@ import { TreasureDTO, CultureDTO, PerkDTO, StatblockDTO, FeatureDTO, Featurebloc
 import { Statblock, Feature, Featureblock } from "../../model";
 import type { FeaturePowerRoll, FeatureSection, FeatureEnhancement } from "../..";
 import { JsonReader, JsonWriter, YamlReader, YamlWriter } from "../../io";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 
 // Round-trip tests for the card-data field-parity additions:
 //   treasure: echelon + string project_goal
@@ -238,6 +238,32 @@ describe("DTO field parity round-trips", () => {
             expect(feature).not.toHaveProperty("feature_type");
         }
         expect(reader.read(written).features.map(f => f.feature_type)).toEqual(["trait", "ability"]);
+    });
+
+    it.each([
+        ["unknown", { type: "statblock" }],
+        ["unset", { type: undefined }],
+    ])("writes a type made %s after construction as featureblock", (_label, fields) => {
+        const fb = Object.assign(new Featureblock({ name: "Dart Trap" }), fields);
+        expect(fb.toDTO().type).toBe("featureblock");
+    });
+
+    // Files written before SC-805 carry these keys, and an explicit value wins over the shape.
+    it.each([
+        ["JSON", JSON.stringify, featureblockFormats[0]],
+        ["YAML", stringify, featureblockFormats[1]],
+    ] as const)("keeps a block feature's explicit feature_type read from %s", (_format, serialize, [, reader, writer]) => {
+        const back = reader.read(serialize({
+            name: "Dart Trap", type: "featureblock", features: [
+                { type: "feature", feature_type: "subtrait", name: "Hidden", effects: [] },
+                { type: "feature", feature_type: "trait", name: "Dart", distance: "Ranged 5", effects: [] },
+            ],
+        }));
+        expect(back.features.map(f => f.feature_type)).toEqual(["subtrait", "trait"]);
+        for (const feature of parse(writer.write(back)).features) {
+            expect(feature).not.toHaveProperty("type");
+            expect(feature).not.toHaveProperty("feature_type");
+        }
     });
 
     it("still writes type and feature_type on a standalone feature and a statblock's features", () => {
