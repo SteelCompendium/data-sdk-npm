@@ -1,8 +1,9 @@
 import { describe, it, expect } from "@jest/globals";
-import { TreasureDTO, CultureDTO, PerkDTO, StatblockDTO, FeatureDTO } from "../../dto";
+import { TreasureDTO, CultureDTO, PerkDTO, StatblockDTO, FeatureDTO, FeatureblockDTO } from "../../dto";
 import { Statblock, Feature, Featureblock } from "../../model";
 import type { FeaturePowerRoll, FeatureSection, FeatureEnhancement } from "../..";
 import { JsonReader, JsonWriter, YamlReader, YamlWriter } from "../../io";
+import { parse } from "yaml";
 
 // Round-trip tests for the card-data field-parity additions:
 //   treasure: echelon + string project_goal
@@ -12,6 +13,9 @@ import { JsonReader, JsonWriter, YamlReader, YamlWriter } from "../../io";
 //   statblock: cost + flavor, omitted when empty (SC-747)
 //   feature:   power_roll, sections, enhancements, intro, body, trailing, level
 //              (featureblock features, SC-420)
+//   featureblock: kind + role + terrain_type, and the block's own type
+//              (featureblock / dynamic-terrain); its features are written without
+//              type and feature_type (SC-805)
 // Each constructs a DTO, converts to model and back, and asserts the new
 // fields survive (fromDTO spreads ...dto; partialFromModel copies them back).
 
@@ -36,6 +40,17 @@ const empty: FeatureblockFields = {
     power_roll: { tiers: {} }, sections: [], enhancements: [], intro: "", body: "", trailing: "", level: 0,
 };
 const featureblockKeys = Object.keys(filled) as FeatureblockKey[];
+
+type TerrainKey = "kind" | "role" | "terrain_type";
+type TerrainFields = Required<Pick<Featureblock, TerrainKey> & Pick<FeatureblockDTO, TerrainKey>>;
+
+const terrain: TerrainFields = { kind: "feature", role: "Ambusher", terrain_type: "Trap" };
+const terrainKeys = Object.keys(terrain) as TerrainKey[];
+
+const featureblockFormats = [
+    ["JSON", new JsonReader(Featureblock.modelDTOAdapter), new JsonWriter<Featureblock>()],
+    ["YAML", new YamlReader(Featureblock.modelDTOAdapter), new YamlWriter<Featureblock>()],
+] as const;
 
 describe("DTO field parity round-trips", () => {
     it("round-trips treasure echelon and string project_goal", () => {
@@ -149,5 +164,87 @@ describe("DTO field parity round-trips", () => {
         expect(sb.features.map(f => f.feature_type)).toEqual(["ability", "trait"]);
         expect(sb.freeStrike).toBe("1 + M");
         expect(sb.skills).toEqual(["Sneak"]);
+    });
+
+    it("round-trips featureblock kind, role and terrain_type", () => {
+        const back = FeatureblockDTO.fromModel(new FeatureblockDTO({ name: "Dart Trap", ...terrain }).toModel());
+        for (const key of terrainKeys) expect(back[key]).toBe(terrain[key]);
+    });
+
+    it.each(featureblockFormats)("keeps featureblock kind, role, terrain_type and dynamic-terrain through a %s write and read", (_format, reader, writer) => {
+        const fb = new Featureblock({ name: "Dart Trap", type: "dynamic-terrain", ...terrain });
+        const back = reader.read(writer.write(fb));
+        for (const key of terrainKeys) expect(back[key]).toBe(terrain[key]);
+        expect(back.type).toBe("dynamic-terrain");
+        expect(back.modelType()).toBe("featureblock");
+    });
+
+    it.each(featureblockFormats)("omits the featureblock kind, role and terrain_type keys from %s when unset", (_format, _reader, writer) => {
+        const fb = new Featureblock({ name: "Dart Trap" });
+        const dto = fb.toDTO();
+        const out = parse(writer.write(fb));
+        for (const key of terrainKeys) {
+            expect(dto).not.toHaveProperty(key);
+            expect(out).not.toHaveProperty(key);
+        }
+    });
+
+    it("keeps dynamic-terrain however the featureblock is built", () => {
+        const source = { name: "Dart Trap", type: Featureblock.DYNAMIC_TERRAIN_TYPE };
+        const dto = new FeatureblockDTO(source);
+        const models = [
+            new Featureblock(source),
+            Featureblock.fromDTO(dto),
+            Featureblock.modelDTOAdapter(source),
+        ];
+        expect(dto.type).toBe("dynamic-terrain");
+        for (const model of models) {
+            expect(model.type).toBe("dynamic-terrain");
+            expect(model.toDTO().type).toBe("dynamic-terrain");
+            expect(FeatureblockDTO.fromModel(model).type).toBe("dynamic-terrain");
+        }
+    });
+
+    it.each([
+        ["missing", {}],
+        ["unknown", { type: "statblock" }],
+    ])("writes a %s featureblock type as featureblock", (_label, fields) => {
+        const source = { name: "Dart Trap", ...fields };
+        const dto = new FeatureblockDTO(source);
+        const models = [
+            new Featureblock(source),
+            dto.toModel(),
+            Featureblock.modelDTOAdapter(source),
+        ];
+        expect(dto.type).toBe("featureblock");
+        for (const model of models) {
+            expect(model.type).toBe("featureblock");
+            expect(model.toDTO().type).toBe("featureblock");
+            expect(FeatureblockDTO.fromModel(model).type).toBe("featureblock");
+        }
+    });
+
+    it.each(featureblockFormats)("writes a featureblock's features to %s without type and feature_type", (_format, reader, writer) => {
+        const fb = new Featureblock({
+            name: "Dart Trap",
+            features: [
+                new Feature({ name: "Hidden", effects: [] }),
+                new Feature({ name: "Dart", distance: "Ranged 5", effects: [] }),
+            ],
+        });
+        const written = writer.write(fb);
+        for (const feature of parse(written).features) {
+            expect(feature).not.toHaveProperty("type");
+            expect(feature).not.toHaveProperty("feature_type");
+        }
+        expect(reader.read(written).features.map(f => f.feature_type)).toEqual(["trait", "ability"]);
+    });
+
+    it("still writes type and feature_type on a standalone feature and a statblock's features", () => {
+        const feature = new Feature({ name: "Dart", distance: "Ranged 5" });
+        const statblock = new Statblock({ name: "Goblin Warrior", features: [feature] });
+        for (const out of [feature.toDTO(), statblock.toDTO().features![0]]) {
+            expect(out).toMatchObject({ type: "feature", feature_type: "ability" });
+        }
     });
 });

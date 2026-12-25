@@ -217,6 +217,7 @@ export class SteelCompendiumIdentifier {
             case 'statblock':
                 return Statblock;
             case 'featureblock':
+            case 'dynamic-terrain':
                 return Featureblock;
         }
         const contentType = this.CONTENT_TYPE_MAP[data.type];

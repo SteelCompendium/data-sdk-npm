@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `Featureblock` and `FeatureblockDTO` declare `kind`, `role` and `terrain_type` (all optional
+  strings) and keep the block's `type`: `dynamic-terrain` stays, and any other or missing type
+  is `featureblock`, as before. Before, a JSON or YAML write lost all three fields and turned
+  `dynamic-terrain` into `featureblock`. `Featureblock.DYNAMIC_TERRAIN_TYPE` names the new
+  value; `modelType()` is still `featureblock`.
+- A featureblock's own features are no longer written with `type` or `feature_type`. This is
+  safe because the reader derives `feature_type` from the feature's shape, as the writer did.
+  A standalone `Feature` and a `Statblock`'s features still have both keys.
+- A published featureblock now passes `featureblock.schema.json` after a JSON or YAML round
+  trip. Before, the two keys on its features, which the schema rejects, made it fail.
+- `SteelCompendiumIdentifier.identify` reads JSON or YAML with `type: dynamic-terrain` as a
+  `Featureblock`. Before, it did not identify published dynamic terrain.
+- The sc-md featureblock reader and writer carry none of `kind`, `role`, `terrain_type` or the
+  `dynamic-terrain` type.
 - `Feature` and `FeatureDTO` declare the featureblock feature fields `power_roll`, `sections`,
   `enhancements`, `intro`, `body`, `trailing` and `level` (all optional), with the exported
   types `FeaturePowerRoll`, `FeatureSection` and `FeatureEnhancement`. Before, all seven were

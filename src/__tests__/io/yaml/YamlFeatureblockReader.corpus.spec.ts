@@ -3,6 +3,8 @@ import fs from 'fs';
 import { parse } from 'yaml';
 import { glob } from 'glob';
 import { YamlReader, YamlWriter } from '../../../io/yaml';
+import { JsonWriter } from '../../../io/json';
+import validator from '../../../validation/validator';
 import { Feature, Featureblock, FeatureType } from '../../../model';
 
 /**
@@ -11,7 +13,7 @@ import { Feature, Featureblock, FeatureType } from '../../../model';
  * These fixtures are VERBATIM copies of real steel-etl `gen` output (not hand-authored):
  *   - corpus-yaml/goblin-malice.yaml <- data-unified en/books/monsters/yaml/monster/goblin/goblin-malice.yaml
  *   - corpus-yaml/dart-trap.yaml     <- data-unified en/books/monsters/yaml/dynamic-terrain/mechanisms/dart-trap.yaml
- * (generated via `steel-etl gen --config pipeline.yaml --book mcdm.monsters.v1`, 2026-08-23)
+ * (copied from data-unified as published on 2026-12-25, SC-805)
  *
  * Every `features[]` entry steel-etl emits conforms to featureblock.schema.json's
  * `richFeature` shape (name/icon/cost/usage/keywords/distance/target/power_roll/
@@ -19,8 +21,8 @@ import { Feature, Featureblock, FeatureType } from '../../../model';
  * property (`richFeature` sets `unevaluatedProperties: false` and doesn't list it),
  * so real corpus entries never carry one.
  *
- * Every hand-authored fixture in this repo's OTHER featureblock test data
- * (`data/featureblock/dto-yaml`, `dto-json`) declares `feature_type` on every entry,
+ * The hand-authored fixtures in this repo's OTHER featureblock test data
+ * (`data/featureblock/dto-yaml`, and `dto-json` until SC-805) declare `feature_type` on every entry,
  * which is why those fixtures never caught SC-155: `Feature.fromDTO`'s no-feature_type
  * fallback branch (`dto.isTrait()`) was never exercised by them. It's the fallback path
  * that actually breaks on real (plain-object, non-FeatureDTO-instance) data — this spec
@@ -84,6 +86,23 @@ describe('YamlReader(Featureblock) against real steel-etl corpus output (SC-155)
         expect(written.features).toHaveLength(raw.features.length);
         raw.features.forEach((source: any, i: number) => {
             for (const key of keys) expect(written.features[i][key]).toEqual(source[key]);
+        });
+    });
+
+    describe.each(files)('%s written back (SC-805)', (file) => {
+        const yamlContent = fs.readFileSync(path.join(corpusDir, file), 'utf-8');
+        const source = parse(yamlContent);
+
+        test.each([
+            ['YAML', new YamlWriter<Featureblock>()],
+            ['JSON', new JsonWriter<Featureblock>()],
+        ])('as %s equals the source and passes featureblock.schema.json', async (_format, writer) => {
+            const featureblock = new YamlReader(Featureblock.modelDTOAdapter).read(yamlContent);
+            const written = parse(writer.write(featureblock));
+
+            expect(written).toStrictEqual(source);
+            const result = await validator.validateJSON(written, 'featureblock.schema.json');
+            expect(result.errors).toBeNull();
         });
     });
 

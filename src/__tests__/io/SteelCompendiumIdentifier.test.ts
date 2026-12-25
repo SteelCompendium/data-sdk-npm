@@ -68,6 +68,16 @@ describe('SteelCompendiumIdentifier', () => {
         });
     });
 
+    it.each([
+        [SteelCompendiumFormat.Json, '{"name": "Dart Trap", "type": "dynamic-terrain", "features": []}'],
+        [SteelCompendiumFormat.Yaml, 'name: Dart Trap\ntype: dynamic-terrain\nfeatures: []\n'],
+    ])('should identify %s dynamic terrain as a Featureblock', (format, content) => {
+        const result = SteelCompendiumIdentifier.identify(content);
+        expect(result.format).toBe(format);
+        expect(result.model).toBe(Featureblock);
+        expect((result.getReader().read(content) as Featureblock).type).toBe('dynamic-terrain');
+    });
+
     it('should return Unknown for an unidentifiable format', () => {
         const content = 'this is not a valid format';
         const result = SteelCompendiumIdentifier.identify(content);

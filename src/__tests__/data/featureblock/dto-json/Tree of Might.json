@@ -15,8 +15,6 @@
   ],
   "features": [
     {
-      "type": "feature",
-      "feature_type": "trait",
       "name": "Deactivate",
       "icon": "🌀",
       "effects": [
@@ -26,8 +24,6 @@
       ]
     },
     {
-      "type": "feature",
-      "feature_type": "trait",
       "name": "Tree's Nourishment",
       "icon": "⭐️",
       "effects": [
@@ -37,8 +33,6 @@
       ]
     },
     {
-      "type": "feature",
-      "feature_type": "trait",
       "name": "Mighty Fruit",
       "icon": "⭐️",
       "effects": [

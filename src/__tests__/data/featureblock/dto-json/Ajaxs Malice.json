@@ -5,8 +5,6 @@
   "flavor": "At the start of Ajax's turn, you can spend Malice to activate one of the following features.",
   "features": [
     {
-      "type": "feature",
-      "feature_type": "trait",
       "name": "Reason",
       "icon": "👤",
       "cost": "2 Malice",
@@ -17,8 +15,6 @@
       ]
     },
     {
-      "type": "feature",
-      "feature_type": "trait",
       "name": "Nexus Jewel",
       "icon": "🌀",
       "cost": "5 Malice",
@@ -41,8 +37,6 @@
       ]
     },
     {
-      "type": "feature",
-      "feature_type": "trait",
       "name": "Solo Action",
       "icon": "☠️",
       "cost": "5 Malice",
@@ -53,8 +47,6 @@
       ]
     },
     {
-      "type": "feature",
-      "feature_type": "ability",
       "name": "Draw Steel",
       "icon": "🔳",
       "cost": "10 Malice",
