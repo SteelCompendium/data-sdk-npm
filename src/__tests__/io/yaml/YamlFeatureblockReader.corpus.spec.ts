@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import { parse } from 'yaml';
 import { glob } from 'glob';
-import { YamlReader } from '../../../io/yaml';
+import { YamlReader, YamlWriter } from '../../../io/yaml';
 import { Feature, Featureblock, FeatureType } from '../../../model';
 
 /**
@@ -71,6 +71,19 @@ describe('YamlReader(Featureblock) against real steel-etl corpus output (SC-155)
         const expected = expectedFeatureTypes(raw);
         featureblock.features.forEach((f, i) => {
             expect(f.feature_type).toBe(expected[i]);
+        });
+    });
+
+    test.each(files)('keeps every featureblock feature field of %s through a YAML write (SC-420)', (file) => {
+        const yamlContent = fs.readFileSync(path.join(corpusDir, file), 'utf-8');
+        const raw = parse(yamlContent);
+        const featureblock = new YamlReader(Featureblock.modelDTOAdapter).read(yamlContent);
+        const written = parse(new YamlWriter<Featureblock>().write(featureblock));
+
+        const keys = ['power_roll', 'sections', 'enhancements', 'intro', 'body', 'trailing', 'level'];
+        expect(written.features).toHaveLength(raw.features.length);
+        raw.features.forEach((source: any, i: number) => {
+            for (const key of keys) expect(written.features[i][key]).toEqual(source[key]);
         });
     });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "@jest/globals";
-import { TreasureDTO, CultureDTO, PerkDTO, StatblockDTO } from "../../dto";
-import { Statblock } from "../../model";
+import { TreasureDTO, CultureDTO, PerkDTO, StatblockDTO, FeatureDTO } from "../../dto";
+import { Statblock, Feature, Featureblock } from "../../model";
+import type { FeaturePowerRoll, FeatureSection, FeatureEnhancement } from "../..";
 import { JsonReader, JsonWriter, YamlReader, YamlWriter } from "../../io";
 
 // Round-trip tests for the card-data field-parity additions:
@@ -9,8 +10,32 @@ import { JsonReader, JsonWriter, YamlReader, YamlWriter } from "../../io";
 //   perk:     flavor
 //   statblock: string free_strike + skills[] (beastheart companions, SC-390)
 //   statblock: cost + flavor, omitted when empty (SC-747)
+//   feature:   power_roll, sections, enhancements, intro, body, trailing, level
+//              (featureblock features, SC-420)
 // Each constructs a DTO, converts to model and back, and asserts the new
 // fields survive (fromDTO spreads ...dto; partialFromModel copies them back).
+
+// The annotations make ts-jest check that Feature and FeatureDTO both declare these (SC-420).
+type FeatureblockKey = "power_roll" | "sections" | "enhancements" | "intro" | "body" | "trailing" | "level";
+type FeatureblockFields = Required<Pick<Feature, FeatureblockKey> & Pick<FeatureDTO, FeatureblockKey>>;
+
+const powerRoll: FeaturePowerRoll = { formula: "+ 2", tiers: { low: "2 damage", mid: "4 damage", high: "5 damage" } };
+const section: FeatureSection = { label: "Trigger", text: "A pressure plate is activated." };
+const enhancement: FeatureEnhancement = { cost: "2 Malice", text: "The dart also slows the target." };
+
+const filled: FeatureblockFields = {
+    power_roll: powerRoll,
+    sections: [section],
+    enhancements: [enhancement],
+    intro: "As a maneuver, a creature can make an Agility test.",
+    body: "The trap is hidden until triggered.",
+    trailing: "The trap then resets.",
+    level: 4,
+};
+const empty: FeatureblockFields = {
+    power_roll: { tiers: {} }, sections: [], enhancements: [], intro: "", body: "", trailing: "", level: 0,
+};
+const featureblockKeys = Object.keys(filled) as FeatureblockKey[];
 
 describe("DTO field parity round-trips", () => {
     it("round-trips treasure echelon and string project_goal", () => {
@@ -87,6 +112,28 @@ describe("DTO field parity round-trips", () => {
         const back = reader.read(writer.write(sb));
         expect(back.cost).toBe("5 Essence");
         expect(back.flavor).toBe("A contract given legs.");
+    });
+
+    it.each([
+        ["filled", filled],
+        ["empty", empty],
+    ])("round-trips %s featureblock feature fields", (_label, fields) => {
+        const back = FeatureDTO.fromModel(new FeatureDTO({ name: "Dart", ...fields }).toModel());
+        for (const key of featureblockKeys) expect(back[key]).toEqual(fields[key]);
+    });
+
+    it("omits the featureblock feature keys when unset", () => {
+        const out = new FeatureDTO({ name: "Dart" }).toModel().toDTO();
+        for (const key of featureblockKeys) expect(out).not.toHaveProperty(key);
+    });
+
+    it.each([
+        ["JSON", new JsonReader(Featureblock.modelDTOAdapter), new JsonWriter<Featureblock>()],
+        ["YAML", new YamlReader(Featureblock.modelDTOAdapter), new YamlWriter<Featureblock>()],
+    ])("keeps a featureblock feature's fields through a %s write and read", (_format, reader, writer) => {
+        const fb = new Featureblock({ name: "Dart Trap", features: [new Feature({ name: "Dart", ...filled })] });
+        const back = reader.read(writer.write(fb));
+        for (const key of featureblockKeys) expect(back.features[0][key]).toEqual(filled[key]);
     });
 
     it("loads a companion statblock from a plain object with a feature_type 'feature' member (DSE readYaml path)", () => {

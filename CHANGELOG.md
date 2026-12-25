@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `Feature` and `FeatureDTO` declare the featureblock feature fields `power_roll`, `sections`,
+  `enhancements`, `intro`, `body`, `trailing` and `level` (all optional), with the exported
+  types `FeaturePowerRoll`, `FeatureSection` and `FeatureEnhancement`. Before, all seven were
+  lost on a JSON or YAML write even though `featureblock.schema.json` declared them; all seven
+  now survive, so featureblock output grows by these keys. The sc-md readers and writers do
+  not carry them as fields.
 - The sc-md statblock reader recognizes the `Champion`, `Companion` and `Retainer`
   organizations. Before, reading one of these statblocks from sc-md lost the organization:
   `organization` came back empty. A Champion or Companion got that word as its `role`; a

@@ -1,4 +1,4 @@
-import { Feature } from '../model/Feature';
+import { Feature, FeatureEnhancement, FeaturePowerRoll, FeatureSection } from '../model/Feature';
 import { SteelCompendiumDTO } from './SteelCompendiumDTO';
 
 export class FeatureDTO extends SteelCompendiumDTO<Feature> {
@@ -17,6 +17,13 @@ export class FeatureDTO extends SteelCompendiumDTO<Feature> {
     effects!: any[];
     flavor?: string;
     metadata?: Record<string, any>;
+    power_roll?: FeaturePowerRoll;
+    sections?: FeatureSection[];
+    enhancements?: FeatureEnhancement[];
+    intro?: string;
+    body?: string;
+    trailing?: string;
+    level?: number;
 
     public constructor(source: Partial<FeatureDTO>) {
         super(source, Feature.FEATURE_TYPE);
@@ -38,6 +45,13 @@ export class FeatureDTO extends SteelCompendiumDTO<Feature> {
         if (model.target !== undefined) dto.target = model.target;
         if (model.trigger !== undefined) dto.trigger = model.trigger;
         if (model.metadata !== undefined) dto.metadata = model.metadata;
+        if (model.power_roll !== undefined) dto.power_roll = model.power_roll;
+        if (model.sections !== undefined) dto.sections = model.sections;
+        if (model.enhancements !== undefined) dto.enhancements = model.enhancements;
+        if (model.intro !== undefined) dto.intro = model.intro;
+        if (model.body !== undefined) dto.body = model.body;
+        if (model.trailing !== undefined) dto.trailing = model.trailing;
+        if (model.level !== undefined) dto.level = model.level;
         dto.effects = model.effects.map(e => e.toDTO());
         return dto;
     }

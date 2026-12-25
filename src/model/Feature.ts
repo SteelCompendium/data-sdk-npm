@@ -8,6 +8,22 @@ export enum FeatureType {
     Subtrait = "subtrait"
 }
 
+// The nested shapes of featureblock.schema.json's `$defs.richFeature`.
+export interface FeaturePowerRoll {
+    formula?: string;
+    tiers: { low?: string; mid?: string; high?: string };
+}
+
+export interface FeatureSection {
+    label: string;
+    text: string;
+}
+
+export interface FeatureEnhancement {
+    cost: string;
+    text: string;
+}
+
 // Features are either an Ability, Trait, or Subtrait...
 export class Feature extends SteelCompendiumModel<FeatureDTO> {
     public static readonly FEATURE_TYPE = "feature";
@@ -25,6 +41,16 @@ export class Feature extends SteelCompendiumModel<FeatureDTO> {
     trigger?: string;
     effects: Effect[];
     metadata?: Record<string, any>;
+
+    // Only featureblock features carry these. `effects` is the authoritative, ordered body;
+    // these are flat copies of it, except `level` (see featureblock.schema.json's `effects`).
+    power_roll?: FeaturePowerRoll;
+    sections?: FeatureSection[];
+    enhancements?: FeatureEnhancement[];
+    intro?: string;
+    body?: string;
+    trailing?: string;
+    level?: number;
 
     public constructor(source: Partial<Feature>) {
         super();
